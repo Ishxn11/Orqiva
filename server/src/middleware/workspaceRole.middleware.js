@@ -1,14 +1,13 @@
 import pool from "../config/db.js";
-
-const POSITIVE_INT_REGEX = /^\d+$/;
+import { isValidBigIntId } from "../utils/validators.js";
 
 export function requireWorkspaceRole(allowedRoles) {
     return async function checkWorkspaceRole(req, res, next) {
         try {
             const { workspaceId } = req.params;
 
-            // Prevent PostgreSQL 22P02 error if workspaceId is not a valid BIGINT
-            if (!POSITIVE_INT_REGEX.test(workspaceId)) {
+            // Reject non-numeric IDs (22P02) and BIGINT overflows (22003)
+            if (!isValidBigIntId(workspaceId)) {
                 return res.status(400).json({
                     message: "Invalid workspace ID."
                 });

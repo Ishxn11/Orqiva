@@ -4,26 +4,37 @@ import { generateToken } from "../utils/jwt.js";
 
 const SALT_ROUNDS = 10;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Precomputed dummy hash used when email is not found to equalize response time
+const DUMMY_PASSWORD_HASH =
+    "$2b$10$CwTycUXWue0Thq9StjUM0uJ8lK7vY1g9u7W7V3x0y8e7z5n2l3m4K";
 
 export async function registerUser(req, res) {
     try {
         const { name, email, password } = req.body || {};
 
-        if (typeof name !== "string" || name.trim().length < 2) {
+        if (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100) {
             return res.status(400).json({
-                message: "Name must be at least 2 characters long."
+                message: "Name must be between 2 and 100 characters."
             });
         }
 
-        if (typeof email !== "string" || !EMAIL_REGEX.test(email.trim())) {
+        if (
+            typeof email !== "string" ||
+            !EMAIL_REGEX.test(email.trim()) ||
+            email.trim().length > 150
+        ) {
             return res.status(400).json({
-                message: "Please provide a valid email address."
+                message: "Please provide a valid email address (max 150 characters)."
             });
         }
 
-        if (typeof password !== "string" || password.length < 8) {
+        if (
+            typeof password !== "string" ||
+            password.length < 8 ||
+            Buffer.byteLength(password, "utf8") > 72
+        ) {
             return res.status(400).json({
-                message: "Password must be at least 8 characters long."
+                message: "Password must be between 8 and 72 bytes long."
             });
         }
 
@@ -47,7 +58,7 @@ export async function registerUser(req, res) {
         const token = generateToken(newUser);
 
         return res.status(201).json({
-            message: "User registered successfully.",
+            message: "User registered successfully!",
             token,
             user: newUser
         });
@@ -86,15 +97,11 @@ export async function loginUser(req, res) {
         const result = await pool.query(query, [normalizedEmail]);
         const user = result.rows[0];
 
-        if (!user) {
-            return res.status(401).json({
-                message: "Invalid email or password."
-            });
-        }
+        // Always run bcrypt.compare to mitigate timing-based user enumeration
+        const hashToCompare = user ? user.password_hash : DUMMY_PASSWORD_HASH;
+        const isPasswordValid = await bcrypt.compare(password, hashToCompare);
 
-        const isPasswordValid = await bcrypt.compare(password, user.password_hash);
-
-        if (!isPasswordValid) {
+        if (!user || !isPasswordValid) {
             return res.status(401).json({
                 message: "Invalid email or password."
             });
@@ -103,7 +110,7 @@ export async function loginUser(req, res) {
         const token = generateToken(user);
 
         return res.status(200).json({
-            message: "Login successful.",
+            message: "Login successful!",
             token,
             user: {
                 user_id: user.user_id,

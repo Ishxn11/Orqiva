@@ -1,6 +1,6 @@
 import pool from "../config/db.js";
+import { isValidBigIntId } from "../utils/validators.js";
 
-const POSITIVE_INT_REGEX = /^\d+$/;
 const ASSIGNABLE_ROLES = ["admin", "member"];
 
 export async function createWorkspace(req, res) {
@@ -155,7 +155,6 @@ export async function addWorkspaceMember(req, res) {
 
         const normalizedEmail = email.trim().toLowerCase();
 
-        // 1. Find the user to invite
         const userResult = await pool.query(
             `
                 SELECT user_id, name, email
@@ -173,7 +172,6 @@ export async function addWorkspaceMember(req, res) {
             });
         }
 
-        // 2. Insert membership (UNIQUE(workspace_id, user_id) prevents duplicates)
         const insertResult = await pool.query(
             `
                 INSERT INTO workspace_members (workspace_id, user_id, role)
@@ -214,7 +212,7 @@ export async function updateMemberRole(req, res) {
         const { workspaceId, userId } = req.params;
         const { role } = req.body || {};
 
-        if (!POSITIVE_INT_REGEX.test(userId)) {
+        if (!isValidBigIntId(userId)) {
             return res.status(400).json({
                 message: "Invalid user ID."
             });
@@ -262,13 +260,12 @@ export async function removeWorkspaceMember(req, res) {
     try {
         const { workspaceId, userId } = req.params;
 
-        if (!POSITIVE_INT_REGEX.test(userId)) {
+        if (!isValidBigIntId(userId)) {
             return res.status(400).json({
                 message: "Invalid user ID."
             });
         }
 
-        // 1. Check the target member's current role
         const targetResult = await pool.query(
             `
                 SELECT membership_id, role
@@ -298,7 +295,6 @@ export async function removeWorkspaceMember(req, res) {
             });
         }
 
-        // 2. Delete the membership row
         await pool.query(
             `
                 DELETE FROM workspace_members

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getDashboardStats } from "./services/api";
 import {
     clearToken,
@@ -19,6 +19,23 @@ function App() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    const handleLogout = useCallback(() => {
+        clearToken();
+        setUser(null);
+        setStats(null);
+        setActiveTab("dashboard");
+        setAuthView("login");
+    }, []);
+
+    // Listen for mid-session 401 responses and auto-logout cleanly
+    useEffect(() => {
+        window.addEventListener("orqiva:unauthorized", handleLogout);
+        return () => {
+            window.removeEventListener("orqiva:unauthorized", handleLogout);
+        };
+    }, [handleLogout]);
+
+    // Restore session on page reload via GET /api/auth/me
     useEffect(() => {
         async function checkSession() {
             const token = getStoredToken();
@@ -41,6 +58,7 @@ function App() {
         checkSession();
     }, []);
 
+    // Load dashboard stats when logged in
     useEffect(() => {
         if (!user) return;
 
@@ -59,14 +77,6 @@ function App() {
 
         loadDashboard();
     }, [user]);
-
-    function handleLogout() {
-        clearToken();
-        setUser(null);
-        setStats(null);
-        setActiveTab("dashboard");
-        setAuthView("login");
-    }
 
     if (authChecking) {
         return (
@@ -104,6 +114,48 @@ function App() {
 
     return (
         <div className="min-h-screen bg-zinc-950 text-white">
+            {/* Mobile Top Bar (visible below md / 768px) */}
+            <header className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-4 py-3 md:hidden">
+                <h1 className="text-lg font-bold tracking-tight">
+                    Orq<span className="text-blue-400">iva</span>
+                </h1>
+
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("dashboard")}
+                        className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium ${
+                            activeTab === "dashboard"
+                                ? "bg-blue-500/15 text-blue-400"
+                                : "text-zinc-400"
+                        }`}
+                    >
+                        Dashboard
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("workspaces")}
+                        className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium ${
+                            activeTab === "workspaces"
+                                ? "bg-blue-500/15 text-blue-400"
+                                : "text-zinc-400"
+                        }`}
+                    >
+                        Workspaces
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="cursor-pointer rounded-lg border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-300 hover:border-red-500/50 hover:text-red-400"
+                    >
+                        Log out
+                    </button>
+                </div>
+            </header>
+
+            {/* Desktop Sidebar (visible at md / 768px and above) */}
             <aside className="fixed left-0 top-0 hidden h-screen w-64 flex-col justify-between border-r border-zinc-800 bg-zinc-900 p-6 md:flex">
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight">

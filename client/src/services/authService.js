@@ -30,6 +30,15 @@ export async function apiRequest(endpoint, options = {}) {
 
     const data = await response.json().catch(() => ({}));
 
+    if (
+        response.status === 401 &&
+        !endpoint.startsWith("/auth/login") &&
+        !endpoint.startsWith("/auth/register")
+    ) {
+        clearToken();
+        window.dispatchEvent(new Event("orqiva:unauthorized"));
+    }
+
     if (!response.ok) {
         throw new Error(data.message || "Something went wrong.");
     }

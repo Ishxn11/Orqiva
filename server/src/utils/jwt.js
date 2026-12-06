@@ -16,11 +16,14 @@ export function generateToken(user) {
         },
         getJwtSecret(),
         {
+            algorithm: "HS256",
             expiresIn: process.env.JWT_EXPIRES_IN || "7d"
         }
     );
 }
 
 export function verifyToken(token) {
-    return jwt.verify(token, getJwtSecret());
+    return jwt.verify(token, getJwtSecret(), {
+        algorithms: ["HS256"]
+    });
 }

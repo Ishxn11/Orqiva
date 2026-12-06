@@ -1,4 +1,3 @@
-
 import express from "express";
 import pool from "../config/db.js";
 
@@ -6,36 +5,33 @@ const router = express.Router();
 
 router.get("/stats", async (req, res) => {
     try {
-        const result = await pool.query(`
+        const userId = req.user.user_id;
+
+        const query = `
             SELECT
-                (SELECT COUNT(*) FROM workflows)::int
-                    AS total_workflows,
+                COUNT(DISTINCT w.workflow_id)::int AS total_workflows,
+                COUNT(DISTINCT w.workflow_id) FILTER (WHERE w.is_active = TRUE)::int AS active_workflows,
+                COUNT(DISTINCT wr.run_id)::int AS total_runs,
+                COUNT(DISTINCT wr.run_id) FILTER (WHERE wr.status = 'completed')::int AS successful_runs,
+                COUNT(DISTINCT wr.run_id) FILTER (WHERE wr.status = 'failed')::int AS failed_runs
+            FROM workspace_members wm
+            LEFT JOIN workflows w
+                ON w.workspace_id = wm.workspace_id
+            LEFT JOIN workflow_runs wr
+                ON wr.workflow_id = w.workflow_id
+            WHERE wm.user_id = $1
+        `;
 
-                (SELECT COUNT(*) FROM workflows
-                 WHERE is_active = TRUE)::int
-                    AS active_workflows,
+        const result = await pool.query(query, [userId]);
 
-                (SELECT COUNT(*) FROM workflow_runs)::int
-                    AS total_runs,
-
-                (SELECT COUNT(*) FROM workflow_runs
-                 WHERE status = 'completed')::int
-                    AS successful_runs,
-
-                (SELECT COUNT(*) FROM workflow_runs
-                 WHERE status = 'failed')::int
-                    AS failed_runs
-        `);
-
-        res.json({
+        return res.json({
             success: true,
             stats: result.rows[0]
         });
-
     } catch (error) {
-        console.error("Dashboard error:", error.message);
+        console.error("Dashboard error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: "Unable to load dashboard statistics"
         });
