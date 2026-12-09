@@ -5,6 +5,7 @@ import healthRoutes from "./routes/health.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import workspaceRoutes from "./routes/workspace.routes.js";
+import workflowRoutes from "./routes/workflow.routes.js";
 import { requireAuth } from "./middleware/auth.middleware.js";
 
 const app = express();
@@ -29,15 +30,14 @@ app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", requireAuth, dashboardRoutes);
 app.use("/api/workspaces", workspaceRoutes);
+app.use("/api/workflows", workflowRoutes);
 
-// 404 JSON fallback for unknown routes
 app.use((req, res) => {
     res.status(404).json({
         message: "Route not found."
     });
 });
 
-// Centralized error handler (catches malformed JSON and unexpected errors)
 app.use((err, req, res, next) => {
     if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
         return res.status(400).json({
