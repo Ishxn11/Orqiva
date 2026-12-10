@@ -84,7 +84,14 @@ export function validateSingleNode(nodeData) {
             }
             break;
 
-        default:
+        case "send_slack":
+        case "send_discord":
+         if (typeof config.message !== "string" || !config.message.trim()) {
+             errors.push("Message text cannot be empty.");
+            }
+            break;
+        
+            default:
             errors.push(`Unsupported node subtype: ${subtype}`);
     }
 

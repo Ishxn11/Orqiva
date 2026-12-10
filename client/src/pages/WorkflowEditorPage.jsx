@@ -107,6 +107,15 @@ function WorkflowEditorInner() {
     const [running, setRunning] = useState(false);
     const [lastRunId, setLastRunId] = useState(null);
 
+    const [runModalOpen, setRunModalOpen] = useState(false);
+    const [testPayloadText, setTestPayloadText] = useState(
+        JSON.stringify(
+            { status: "active", amount: 250, source: "manual_editor_run" },
+            null,
+            2
+        )
+    );
+
     const [validationErrors, setValidationErrors] = useState([]);
     const [statusBanner, setStatusBanner] = useState("");
 
@@ -389,35 +398,47 @@ function WorkflowEditorInner() {
         }
     }, [id, workflowStatus, hasUnsavedChanges]);
 
-    const handleRunWorkflow = useCallback(async () => {
-        if (hasUnsavedChanges) {
-            setValidationErrors([
-                "You have unsaved changes. Save the workflow before running."
-            ]);
-            return;
-        }
+    const handleRunWorkflow = useCallback(
+        async (e) => {
+            if (e) e.preventDefault();
+            if (hasUnsavedChanges) {
+                setValidationErrors([
+                    "You have unsaved changes. Save the workflow before running."
+                ]);
+                setRunModalOpen(false);
+                return;
+            }
 
-        setValidationErrors([]);
-        setStatusBanner("");
-        setLastRunId(null);
-        setRunning(true);
+            let parsedPayload = {};
+            try {
+                parsedPayload = testPayloadText.trim()
+                    ? JSON.parse(testPayloadText)
+                    : {};
+            } catch {
+                setValidationErrors(["Test payload must be valid JSON."]);
+                return;
+            }
 
-        try {
-            const data = await runWorkflow(id, {
-                status: "active",
-                amount: 250,
-                source: "manual_editor_run"
-            });
-            setLastRunId(data.run.run_id);
-            setStatusBanner(
-                `Run #${data.run.run_id} finished with status "${data.run.status}" (${data.logs.length} steps).`
-            );
-        } catch (err) {
-            setValidationErrors([err.message || "Failed to execute workflow."]);
-        } finally {
-            setRunning(false);
-        }
-    }, [id, hasUnsavedChanges]);
+            setValidationErrors([]);
+            setStatusBanner("");
+            setLastRunId(null);
+            setRunning(true);
+
+            try {
+                const data = await runWorkflow(id, parsedPayload);
+                setRunModalOpen(false);
+                setLastRunId(data.run.run_id);
+                setStatusBanner(
+                    `Run #${data.run.run_id} finished with status "${data.run.status}" (${data.logs.length} steps).`
+                );
+            } catch (err) {
+                setValidationErrors([err.message || "Failed to execute workflow."]);
+            } finally {
+                setRunning(false);
+            }
+        },
+        [id, hasUnsavedChanges, testPayloadText]
+    );
 
     if (loadingWorkflow) {
         return (
@@ -526,7 +547,7 @@ function WorkflowEditorInner() {
                     <button
                         type="button"
                         disabled={running || saving}
-                        onClick={handleRunWorkflow}
+                        onClick={() => setRunModalOpen(true)}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
                     >
                         <Play className="h-3.5 w-3.5" />
@@ -626,11 +647,49 @@ function WorkflowEditorInner() {
                 </div>
 
                 <NodeConfigPanel
+                    workflowId={id}
                     selectedNode={selectedNode}
                     onSaveConfig={handleSaveNodeConfig}
                     onDeleteNode={handleDeleteNode}
                 />
             </div>
+
+            {runModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+                    <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
+                        <h3 className="text-base font-semibold text-white">
+                            Run Workflow with Test Payload
+                        </h3>
+                        <p className="mt-1 text-xs text-zinc-400">
+                            Pass a JSON object to test conditions and template variables (e.g., {"{{payload.status}}"}).
+                        </p>
+                        <form onSubmit={handleRunWorkflow} className="mt-4 space-y-4">
+                            <textarea
+                                rows={6}
+                                value={testPayloadText}
+                                onChange={(e) => setTestPayloadText(e.target.value)}
+                                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 p-3 font-mono text-xs text-white focus:border-blue-500 focus:outline-none"
+                            />
+                            <div className="flex justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setRunModalOpen(false)}
+                                    className="cursor-pointer rounded-lg border border-zinc-700 px-3.5 py-2 text-xs text-zinc-300 hover:bg-zinc-800"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={running}
+                                    className="cursor-pointer rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                                >
+                                    {running ? "Running..." : "Execute Run"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

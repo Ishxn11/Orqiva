@@ -18,6 +18,8 @@ import WorkspacesPage from "./pages/WorkspacesPage";
 import WorkflowsPage from "./pages/WorkflowsPage";
 import WorkflowEditorPage from "./pages/WorkflowEditorPage";
 import ExecutionsPage from "./pages/ExecutionsPage";
+import IntegrationsPage from "./pages/IntegrationsPage";
+import SettingsPage from "./pages/SettingsPage";
 
 function DashboardView({ stats, loading, error }) {
     const cards = stats ? [
@@ -200,14 +202,16 @@ function App() {
                 <Route path="/workflows/:id/edit" element={<WorkflowEditorPage />} />
             </Routes>
         );
-    }
+    }   
 
-    const navItems = [
-        { label: "Dashboard", path: "/" },
-        { label: "Workspaces", path: "/workspaces" },
-        { label: "Workflows", path: "/workflows" },
-        { label: "Executions", path: "/executions" }
-    ];
+   const navItems = [
+    { label: "Dashboard", path: "/" },
+    { label: "Workspaces", path: "/workspaces" },
+    { label: "Workflows", path: "/workflows" },
+    { label: "Executions", path: "/executions" },
+    { label: "Integrations", path: "/integrations" },
+    { label: "Settings", path: "/settings" }
+];
 
     return (
         <div className="min-h-screen bg-zinc-950 text-white">
@@ -269,14 +273,6 @@ function App() {
                                 {item.label}
                             </button>
                         ))}
-
-                        <div className="px-4 py-3 text-zinc-500">
-                            Integrations
-                        </div>
-
-                        <div className="px-4 py-3 text-zinc-500">
-                            Settings
-                        </div>
                     </nav>
                 </div>
 
@@ -311,6 +307,8 @@ function App() {
                     <Route path="/workspaces" element={<WorkspacesPage />} />
                     <Route path="/workflows" element={<WorkflowsPage />} />
                     <Route path="/executions" element={<ExecutionsPage />} />
+                    <Route path="/integrations" element={<IntegrationsPage />} />
+                    <Route path="/settings" element={<SettingsPage user={user} onUserUpdated={setUser} />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
             </main>

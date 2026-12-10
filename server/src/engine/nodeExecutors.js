@@ -1,3 +1,5 @@
+import pool from "../config/db.js";
+import { decryptCredentials } from "../utils/crypto.js";
 import nodemailer from "nodemailer";
 import { getValueByPath, resolveConfigTemplates } from "./templateResolver.js";
 
@@ -64,7 +66,7 @@ function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function sendEmailAction(config) {
+async function sendEmailAction(config, context) {
     const to = (config.to || "").trim();
     const subject = (config.subject || "").trim();
     const body = config.body || "";
@@ -73,30 +75,59 @@ async function sendEmailAction(config) {
         throw new Error("Send Email requires both 'to' and 'subject'.");
     }
 
-    const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
+    let smtpHost = process.env.SMTP_HOST;
+    let smtpPort = process.env.SMTP_PORT || 587;
+    let smtpUser = process.env.SMTP_USER;
+    let smtpPass = process.env.SMTP_PASS;
+    let smtpFrom = process.env.SMTP_FROM || smtpUser;
+    let source = "env";
 
-    if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
+    if (context?.workspaceId) {
+        const intResult = await pool.query(
+            `
+                SELECT credentials
+                FROM integrations
+                WHERE workspace_id = $1
+                  AND provider = 'smtp'
+                  AND connection_status = 'connected'
+                ORDER BY created_at DESC
+                LIMIT 1
+            `,
+            [context.workspaceId]
+        );
+
+        if (intResult.rows[0]?.credentials) {
+            const decrypted = decryptCredentials(intResult.rows[0].credentials);
+            if (decrypted.host && decrypted.user && decrypted.pass) {
+                smtpHost = decrypted.host;
+                smtpPort = decrypted.port || 587;
+                smtpUser = decrypted.user;
+                smtpPass = decrypted.pass;
+                smtpFrom = decrypted.from || decrypted.user;
+                source = "workspace_integration";
+            }
+        }
+    }
+
+    if (!smtpHost || !smtpUser || !smtpPass) {
         return {
             mode: "preview",
             to,
             subject,
             body,
-            note: "SMTP credentials not configured in server/.env; email logged in preview mode."
+            note: "No connected SMTP integration or .env SMTP found; logged preview."
         };
     }
 
     const transporter = nodemailer.createTransport({
-        host: SMTP_HOST,
-        port: Number(SMTP_PORT || 587),
-        secure: Number(SMTP_PORT) === 465,
-        auth: {
-            user: SMTP_USER,
-            pass: SMTP_PASS
-        }
+        host: smtpHost,
+        port: Number(smtpPort),
+        secure: Number(smtpPort) === 465,
+        auth: { user: smtpUser, pass: smtpPass }
     });
 
     const info = await transporter.sendMail({
-        from: SMTP_FROM || SMTP_USER,
+        from: smtpFrom,
         to,
         subject,
         text: body
@@ -104,10 +135,69 @@ async function sendEmailAction(config) {
 
     return {
         mode: "smtp",
+        source,
         messageId: info.messageId,
         to,
         subject
     };
+}
+
+async function sendIntegrationWebhook(provider, payload, context) {
+    if (!context?.workspaceId) {
+        throw new Error(`Missing workspace context for ${provider} action.`);
+    }
+
+    const intResult = await pool.query(
+        `
+            SELECT credentials
+            FROM integrations
+            WHERE workspace_id = $1
+              AND provider = $2
+              AND connection_status = 'connected'
+            ORDER BY created_at DESC
+            LIMIT 1
+        `,
+        [context.workspaceId, provider]
+    );
+
+    const storedCreds = intResult.rows[0]?.credentials;
+    if (!storedCreds) {
+        throw new Error(
+            `No connected ${provider} integration found. Connect one under Integrations first.`
+        );
+    }
+
+    const creds = decryptCredentials(storedCreds);
+    const webhookUrl = (creds.webhook_url || "").trim();
+
+    if (!webhookUrl || isBlockedHost(webhookUrl)) {
+        throw new Error(`Invalid ${provider} webhook URL in workspace integration.`);
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), HTTP_TIMEOUT_MS);
+
+    try {
+        const response = await fetch(webhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+        });
+
+        if (!response.ok) {
+            throw new Error(`${provider} webhook returned HTTP ${response.status}.`);
+        }
+
+        return {
+            provider,
+            sent: true,
+            status: response.status,
+            payload
+        };
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 export async function executeNode(node, context) {
@@ -224,6 +314,28 @@ export async function executeNode(node, context) {
         case "send_email":
             return sendEmailAction(config);
 
+        case "send_slack":
+         if (!config.message || !config.message.trim()) {
+             throw new Error("Send Slack Message requires non-empty message text.");
+         }
+         return sendIntegrationWebhook(
+             "slack",
+             { text: config.message.trim() },
+             context
+         );
+
+        case "send_discord":
+         if (!config.message || !config.message.trim()) {
+             throw new Error("Send Discord Message requires non-empty message text.");
+         }
+         return sendIntegrationWebhook(
+             "discord",
+             {
+                 username: (config.username || "Orqiva").trim(),
+                 content: config.message.trim()
+             },
+             context
+         );
         default:
             throw new Error(`Unsupported node subtype: ${subtype}`);
     }

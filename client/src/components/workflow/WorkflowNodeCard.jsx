@@ -1,5 +1,6 @@
 import { Handle, Position } from "@xyflow/react";
 import {
+    MessageSquare,
     Clock,
     FileText,
     GitBranch,
@@ -20,7 +21,9 @@ const SUBTYPE_ICONS = {
     send_email: Mail,
     http_request: Globe,
     delay: Timer,
-    log_message: FileText
+    log_message: FileText,
+    send_slack: MessageSquare,
+    send_discord: MessageSquare,
 };
 
 const TYPE_STYLES = {

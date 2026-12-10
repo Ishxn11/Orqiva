@@ -1,18 +1,23 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
+// Replace: import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 import healthRoutes from "./routes/health.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import workspaceRoutes from "./routes/workspace.routes.js";
 import workflowRoutes from "./routes/workflow.routes.js";
-import { requireAuth } from "./middleware/auth.middleware.js";
 import runRoutes from "./routes/run.routes.js";
 import webhookRoutes from "./routes/webhook.routes.js";
+import integrationRoutes from "./routes/integration.routes.js";
+import { requireAuth } from "./middleware/auth.middleware.js";
 
 const app = express();
 
 app.disable("x-powered-by");
+app.use(helmet());
 
 app.use(cors({
     origin: process.env.CLIENT_URL || "http://localhost:5173",
@@ -22,6 +27,26 @@ app.use(cors({
 
 app.use(express.json({ limit: "100kb" }));
 
+const isTestEnv = process.env.NODE_ENV === "test";
+
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    skip: () => isTestEnv,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many authentication requests. Please try again later." }
+});
+
+const webhookLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 120,
+    skip: () => isTestEnv,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Webhook rate limit exceeded." }
+});
+
 app.get("/", (req, res) => {
     res.json({
         message: "Welcome to Orqiva API"
@@ -29,12 +54,16 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/health", healthRoutes);
+app.use("/api/auth/login", authLimiter);
+app.use("/api/auth/register", authLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", requireAuth, dashboardRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/workflows", workflowRoutes);
 app.use("/api/runs", runRoutes);
-app.use("/api/webhooks", webhookRoutes);
+app.use("/api/webhooks", webhookLimiter, webhookRoutes);
+app.use("/api/integrations", integrationRoutes);
+
 app.use((req, res) => {
     res.status(404).json({
         message: "Route not found."

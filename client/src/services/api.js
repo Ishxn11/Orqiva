@@ -98,7 +98,6 @@ export async function deactivateWorkflow(workflowId) {
     });
 }
 // --- Milestone 4: Executions & Logs ---
-
 export async function runWorkflow(workflowId, payload = {}) {
     return apiRequest(`/workflows/${workflowId}/run`, {
         method: "POST",
@@ -121,5 +120,66 @@ export async function getRuns({ workspaceId, workflowId = "", status = "all" }) 
 export async function getRunDetails(runId) {
     return apiRequest(`/runs/${runId}`, {
         method: "GET"
+    });
+}
+
+// --- Milestone 5: Integrations & Settings ---
+
+export async function getIntegrations(workspaceId) {
+    return apiRequest(`/integrations?workspaceId=${encodeURIComponent(workspaceId)}`, {
+        method: "GET"
+    });
+}
+
+export async function createIntegration({ workspace_id, provider, credentials }) {
+    return apiRequest("/integrations", {
+        method: "POST",
+        body: JSON.stringify({ workspace_id, provider, credentials })
+    });
+}
+
+export async function updateIntegration(integrationId, { credentials }) {
+    return apiRequest(`/integrations/${integrationId}`, {
+        method: "PUT",
+        body: JSON.stringify({ credentials })
+    });
+}
+
+export async function deleteIntegration(integrationId) {
+    return apiRequest(`/integrations/${integrationId}`, {
+        method: "DELETE"
+    });
+}
+
+export async function testIntegration(integrationId) {
+    return apiRequest(`/integrations/${integrationId}/test`, {
+        method: "POST"
+    });
+}
+
+export async function updateProfile({ name }) {
+    return apiRequest("/auth/profile", {
+        method: "PATCH",
+        body: JSON.stringify({ name })
+    });
+}
+
+export async function changePassword({ currentPassword, newPassword }) {
+    return apiRequest("/auth/password", {
+        method: "PATCH",
+        body: JSON.stringify({ currentPassword, newPassword })
+    });
+}
+
+export async function renameWorkspace(workspaceId, workspace_name) {
+    return apiRequest(`/workspaces/${workspaceId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ workspace_name })
+    });
+}
+
+export async function deleteWorkspace(workspaceId) {
+    return apiRequest(`/workspaces/${workspaceId}`, {
+        method: "DELETE"
     });
 }

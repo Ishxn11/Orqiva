@@ -2,12 +2,14 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { requireWorkspaceRole } from "../middleware/workspaceRole.middleware.js";
 import {
-    createWorkspace,
-    listWorkspaces,
-    listWorkspaceMembers,
     addWorkspaceMember,
-    updateMemberRole,
-    removeWorkspaceMember
+    createWorkspace,
+    deleteWorkspace,
+    listWorkspaceMembers,
+    listWorkspaces,
+    removeWorkspaceMember,
+    renameWorkspace,
+    updateMemberRole
 } from "../controllers/workspace.controller.js";
 
 const router = Router();
@@ -16,6 +18,18 @@ router.use(requireAuth);
 
 router.post("/", createWorkspace);
 router.get("/", listWorkspaces);
+
+router.patch(
+    "/:workspaceId",
+    requireWorkspaceRole(["owner", "admin"]),
+    renameWorkspace
+);
+
+router.delete(
+    "/:workspaceId",
+    requireWorkspaceRole(["owner"]),
+    deleteWorkspace
+);
 
 router.get(
     "/:workspaceId/members",

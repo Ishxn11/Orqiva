@@ -6,7 +6,13 @@ export async function executeWorkflow({
     triggerPayload = {},
     triggerSubtype = null
 }) {
-    // 1. Load workflow nodes and edges from PostgreSQL
+    // 1. Load workflow workspace_id, nodes, and edges from PostgreSQL
+    const wfMeta = await pool.query(
+        `SELECT workspace_id FROM workflows WHERE workflow_id = $1`,
+        [workflowId]
+    );
+    const workspaceId = wfMeta.rows[0]?.workspace_id || null;
+
     const nodesResult = await pool.query(
         `
             SELECT node_id, workflow_id, node_type, node_name, node_config, position_x, position_y
@@ -69,6 +75,7 @@ export async function executeWorkflow({
     }
 
     const context = {
+        workspaceId,
         payload: triggerPayload,
         steps: {}
     };
@@ -113,7 +120,6 @@ export async function executeWorkflow({
 
             logs.push(logInsert.rows[0]);
 
-            // Determine next downstream nodes
             const nextEdges = outgoingEdges.get(currentId) || [];
 
             for (const edge of nextEdges) {

@@ -3,7 +3,7 @@ const VALID_NODE_TYPES = ["trigger", "condition", "action"];
 const SUBTYPES_BY_TYPE = {
     trigger: ["manual_trigger", "webhook_trigger", "schedule_trigger"],
     condition: ["if_else", "comparison"],
-    action: ["send_email", "http_request", "delay", "log_message"]
+    action: ["send_email", "http_request", "delay", "log_message", "send_slack", "send_discord"]
 };
 
 const VALID_HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
@@ -87,6 +87,13 @@ function validateNodeConfig(subtype, config) {
                 errors.push("Log Message action requires a non-empty message.");
             }
             break;
+
+        case "send_slack":
+        case "send_discord":
+         if (typeof cfg.message !== "string" || !cfg.message.trim()) {
+             errors.push("Message text cannot be empty.");
+         }
+         break;
 
         default:
             errors.push(`Unsupported node subtype: ${subtype}`);

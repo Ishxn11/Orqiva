@@ -313,3 +313,93 @@ export async function removeWorkspaceMember(req, res) {
         });
     }
 }
+
+export async function renameWorkspace(req, res) {
+    try {
+        const { workspaceId } = req.params;
+        const { workspace_name } = req.body || {};
+
+        if (
+            typeof workspace_name !== "string" ||
+            workspace_name.trim().length < 2 ||
+            workspace_name.trim().length > 150
+        ) {
+            return res.status(400).json({
+                message: "Workspace name must be between 2 and 150 characters."
+            });
+        }
+
+        const result = await pool.query(
+            `
+                UPDATE workspaces
+                SET workspace_name = $1
+                WHERE workspace_id = $2
+                RETURNING workspace_id, owner_id, workspace_name, created_at
+            `,
+            [workspace_name.trim(), workspaceId]
+        );
+
+        return res.status(200).json({
+            message: "Workspace renamed successfully.",
+            workspace: result.rows[0]
+        });
+    } catch (error) {
+        console.error("Error in renameWorkspace:", error);
+        return res.status(500).json({
+            message: "Internal server error while renaming workspace."
+        });
+    }
+}
+
+export async function deleteWorkspace(req, res) {
+    const { workspaceId } = req.params;
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        // Detach execution_logs.node_id and remove workflow_edges first to avoid 23503 FK conflicts
+        await client.query(
+            `
+                UPDATE execution_logs
+                SET node_id = NULL
+                WHERE node_id IN (
+                    SELECT wn.node_id
+                    FROM workflow_nodes wn
+                    INNER JOIN workflows w ON w.workflow_id = wn.workflow_id
+                    WHERE w.workspace_id = $1
+                )
+            `,
+            [workspaceId]
+        );
+
+        await client.query(
+            `
+                DELETE FROM workflow_edges
+                WHERE workflow_id IN (
+                    SELECT workflow_id FROM workflows WHERE workspace_id = $1
+                )
+            `,
+            [workspaceId]
+        );
+
+        await client.query(
+            `DELETE FROM workspaces WHERE workspace_id = $1`,
+            [workspaceId]
+        );
+
+        await client.query("COMMIT");
+
+        return res.status(200).json({
+            message: "Workspace deleted successfully."
+        });
+    } catch (error) {
+        await client.query("ROLLBACK");
+        console.error("Error in deleteWorkspace:", error);
+        return res.status(500).json({
+            message: "Internal server error while deleting workspace."
+        });
+    } finally {
+        client.release();
+    }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Trash2 } from "lucide-react";
+import { Check, Copy, Trash2 } from "lucide-react";
 import { validateSingleNode } from "../../utils/workflowValidator";
 
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
@@ -14,12 +14,15 @@ const CONDITION_OPERATORS = [
 const INPUT_CLASS =
     "mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none";
 
-function NodeConfigPanel({ selectedNode, onSaveConfig, onDeleteNode }) {
+const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
+
+function NodeConfigPanel({ workflowId, selectedNode, onSaveConfig, onDeleteNode }) {
     const [nodeName, setNodeName] = useState("");
     const [description, setDescription] = useState("");
     const [config, setConfig] = useState({});
     const [errors, setErrors] = useState([]);
     const [savedFeedback, setSavedFeedback] = useState(false);
+    const [copiedWebhook, setCopiedWebhook] = useState(false);
 
     useEffect(() => {
         if (!selectedNode) return;
@@ -173,6 +176,32 @@ function NodeConfigPanel({ selectedNode, onSaveConfig, onDeleteNode }) {
                                 <div>
                                     <label className="block text-xs text-zinc-300">
                                         Webhook Path
+                                        <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-2.5">
+    <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-medium text-zinc-400">
+            Webhook URL
+        </span>
+        <button
+            type="button"
+            onClick={() => {
+                const cleanPath = (config.path || "").startsWith("/")
+                    ? config.path
+                    : `/${config.path || ""}`;
+                const fullUrl = `${API_URL}/api/webhooks/${workflowId}${cleanPath === "/" ? "" : cleanPath}`;
+                navigator.clipboard.writeText(fullUrl);
+                setCopiedWebhook(true);
+                setTimeout(() => setCopiedWebhook(false), 1800);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-blue-400 hover:underline"
+        >
+            <Copy className="h-3 w-3" />
+            {copiedWebhook ? "Copied!" : "Copy"}
+        </button>
+    </div>
+    <p className="mt-1 break-all font-mono text-[11px] text-zinc-300">
+        {`${API_URL}/api/webhooks/${workflowId}${(config.path || "").startsWith("/") ? config.path : `/${config.path || ""}`}`}
+    </p>
+</div>
                                     </label>
                                     <input
                                         type="text"
@@ -420,6 +449,42 @@ function NodeConfigPanel({ selectedNode, onSaveConfig, onDeleteNode }) {
                                 </div>
                             </>
                         )}
+{subtype === "send_slack" && (
+    <div>
+        <label className="block text-xs text-zinc-300">Slack Message</label>
+        <textarea
+            rows={3}
+            value={config.message || ""}
+            onChange={(e) => updateField("message", e.target.value)}
+            placeholder="New event: {{payload.status}}"
+            className={INPUT_CLASS}
+        />
+    </div>
+)}
+
+{subtype === "send_discord" && (
+    <>
+        <div>
+            <label className="block text-xs text-zinc-300">Bot Username</label>
+            <input
+                type="text"
+                value={config.username || "Orqiva"}
+                onChange={(e) => updateField("username", e.target.value)}
+                className={INPUT_CLASS}
+            />
+        </div>
+        <div>
+            <label className="block text-xs text-zinc-300">Discord Message</label>
+            <textarea
+                rows={3}
+                value={config.message || ""}
+                onChange={(e) => updateField("message", e.target.value)}
+                placeholder="New event: {{payload.status}}"
+                className={INPUT_CLASS}
+            />
+        </div>
+    </>
+)}
                     </div>
                 </div>
 
