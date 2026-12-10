@@ -7,6 +7,8 @@ import authRoutes from "./routes/auth.routes.js";
 import workspaceRoutes from "./routes/workspace.routes.js";
 import workflowRoutes from "./routes/workflow.routes.js";
 import { requireAuth } from "./middleware/auth.middleware.js";
+import runRoutes from "./routes/run.routes.js";
+import webhookRoutes from "./routes/webhook.routes.js";
 
 const app = express();
 
@@ -31,7 +33,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", requireAuth, dashboardRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/workflows", workflowRoutes);
-
+app.use("/api/runs", runRoutes);
+app.use("/api/webhooks", webhookRoutes);
 app.use((req, res) => {
     res.status(404).json({
         message: "Route not found."

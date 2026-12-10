@@ -15,6 +15,7 @@ import "@xyflow/react/dist/style.css";
 import {
     ArrowLeft,
     CheckCircle2,
+    Play,
     Power,
     PowerOff,
     Save,
@@ -27,6 +28,7 @@ import {
     activateWorkflow,
     deactivateWorkflow,
     getWorkflow,
+    runWorkflow,
     updateWorkflow
 } from "../services/api";
 import {
@@ -102,6 +104,8 @@ function WorkflowEditorInner() {
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
     const [saving, setSaving] = useState(false);
     const [togglingStatus, setTogglingStatus] = useState(false);
+    const [running, setRunning] = useState(false);
+    const [lastRunId, setLastRunId] = useState(null);
 
     const [validationErrors, setValidationErrors] = useState([]);
     const [statusBanner, setStatusBanner] = useState("");
@@ -111,7 +115,6 @@ function WorkflowEditorInner() {
         [nodes, selectedNodeId]
     );
 
-    // Load workflow, nodes, and edges from PostgreSQL
     useEffect(() => {
         async function fetchWorkflowData() {
             setLoadingWorkflow(true);
@@ -303,6 +306,7 @@ function WorkflowEditorInner() {
 
     const handleSaveWorkflow = useCallback(async () => {
         setStatusBanner("");
+        setLastRunId(null);
         const errors = validateWorkflowGraph({
             name: workflowName,
             nodes,
@@ -365,6 +369,7 @@ function WorkflowEditorInner() {
 
         setValidationErrors([]);
         setStatusBanner("");
+        setLastRunId(null);
         setTogglingStatus(true);
 
         try {
@@ -383,6 +388,36 @@ function WorkflowEditorInner() {
             setTogglingStatus(false);
         }
     }, [id, workflowStatus, hasUnsavedChanges]);
+
+    const handleRunWorkflow = useCallback(async () => {
+        if (hasUnsavedChanges) {
+            setValidationErrors([
+                "You have unsaved changes. Save the workflow before running."
+            ]);
+            return;
+        }
+
+        setValidationErrors([]);
+        setStatusBanner("");
+        setLastRunId(null);
+        setRunning(true);
+
+        try {
+            const data = await runWorkflow(id, {
+                status: "active",
+                amount: 250,
+                source: "manual_editor_run"
+            });
+            setLastRunId(data.run.run_id);
+            setStatusBanner(
+                `Run #${data.run.run_id} finished with status "${data.run.status}" (${data.logs.length} steps).`
+            );
+        } catch (err) {
+            setValidationErrors([err.message || "Failed to execute workflow."]);
+        } finally {
+            setRunning(false);
+        }
+    }, [id, hasUnsavedChanges]);
 
     if (loadingWorkflow) {
         return (
@@ -411,7 +446,6 @@ function WorkflowEditorInner() {
 
     return (
         <div className="flex h-screen flex-col bg-zinc-950 text-white">
-            {/* Top Navigation Bar */}
             <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-zinc-800 bg-zinc-900 px-4">
                 <div className="flex min-w-0 items-center gap-3">
                     <button
@@ -491,6 +525,16 @@ function WorkflowEditorInner() {
 
                     <button
                         type="button"
+                        disabled={running || saving}
+                        onClick={handleRunWorkflow}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                        <Play className="h-3.5 w-3.5" />
+                        {running ? "Running..." : "Run Now"}
+                    </button>
+
+                    <button
+                        type="button"
                         disabled={saving}
                         onClick={handleSaveWorkflow}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:opacity-50"
@@ -501,7 +545,6 @@ function WorkflowEditorInner() {
                 </div>
             </header>
 
-            {/* Validation Errors Banner */}
             {validationErrors.length > 0 && (
                 <div className="flex items-start justify-between gap-4 border-b border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
                     <div className="flex items-start gap-2">
@@ -522,13 +565,26 @@ function WorkflowEditorInner() {
                 </div>
             )}
 
-            {/* Success Banner */}
             {statusBanner && (
                 <div className="flex items-center justify-between border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-300">
-                    <span>{statusBanner}</span>
+                    <div>
+                        <span>{statusBanner}</span>
+                        {lastRunId && (
+                            <button
+                                type="button"
+                                onClick={() => navigate(`/executions?runId=${lastRunId}`)}
+                                className="ml-3 cursor-pointer font-semibold text-emerald-200 underline hover:text-white"
+                            >
+                                View Logs →
+                            </button>
+                        )}
+                    </div>
                     <button
                         type="button"
-                        onClick={() => setStatusBanner("")}
+                        onClick={() => {
+                            setStatusBanner("");
+                            setLastRunId(null);
+                        }}
                         className="cursor-pointer text-emerald-400 hover:underline"
                     >
                         Dismiss
@@ -536,7 +592,6 @@ function WorkflowEditorInner() {
                 </div>
             )}
 
-            {/* Main 3-Pane Editor */}
             <div className="flex min-h-0 flex-1">
                 <NodeLibrarySidebar onAddNodeClick={handleAddNodeClick} />
 

@@ -4,8 +4,7 @@ import {
     Route,
     Routes,
     useLocation,
-    useNavigate,
-    useParams
+    useNavigate
 } from "react-router-dom";
 import { getDashboardStats } from "./services/api";
 import {
@@ -18,7 +17,7 @@ import RegisterPage from "./pages/RegisterPage";
 import WorkspacesPage from "./pages/WorkspacesPage";
 import WorkflowsPage from "./pages/WorkflowsPage";
 import WorkflowEditorPage from "./pages/WorkflowEditorPage";
-
+import ExecutionsPage from "./pages/ExecutionsPage";
 
 function DashboardView({ stats, loading, error }) {
     const cards = stats ? [
@@ -90,7 +89,7 @@ function DashboardView({ stats, loading, error }) {
                         </div>
 
                         <p className="mt-4 text-sm text-zinc-500">
-                            Your Orqiva foundation is ready. Open Workflows to build automations.
+                            Your Orqiva engine is live. Build workflows and inspect runs under Executions.
                         </p>
                     </section>
                 </>
@@ -165,7 +164,7 @@ function App() {
         }
 
         loadDashboard();
-    }, [user]);
+    }, [user, location.pathname]);
 
     if (authChecking) {
         return (
@@ -196,17 +195,18 @@ function App() {
     const isEditorRoute = /^\/workflows\/\d+\/edit$/.test(location.pathname);
 
     if (isEditorRoute) {
-    return (
-        <Routes>
-            <Route path="/workflows/:id/edit" element={<WorkflowEditorPage />} />
-        </Routes>
-    );
-}
+        return (
+            <Routes>
+                <Route path="/workflows/:id/edit" element={<WorkflowEditorPage />} />
+            </Routes>
+        );
+    }
 
     const navItems = [
         { label: "Dashboard", path: "/" },
         { label: "Workspaces", path: "/workspaces" },
-        { label: "Workflows", path: "/workflows" }
+        { label: "Workflows", path: "/workflows" },
+        { label: "Executions", path: "/executions" }
     ];
 
     return (
@@ -217,7 +217,7 @@ function App() {
                     Orq<span className="text-blue-400">iva</span>
                 </h1>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                     {navItems.map((item) => (
                         <button
                             key={item.path}
@@ -271,10 +271,6 @@ function App() {
                         ))}
 
                         <div className="px-4 py-3 text-zinc-500">
-                            Executions
-                        </div>
-
-                        <div className="px-4 py-3 text-zinc-500">
                             Integrations
                         </div>
 
@@ -314,6 +310,7 @@ function App() {
                     />
                     <Route path="/workspaces" element={<WorkspacesPage />} />
                     <Route path="/workflows" element={<WorkflowsPage />} />
+                    <Route path="/executions" element={<ExecutionsPage />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
             </main>

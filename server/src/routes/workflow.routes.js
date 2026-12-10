@@ -9,6 +9,7 @@ import {
     listWorkflows,
     updateWorkflow
 } from "../controllers/workflow.controller.js";
+import { triggerManualRun } from "../controllers/run.controller.js";
 
 const router = Router();
 
@@ -21,5 +22,6 @@ router.put("/:id", updateWorkflow);
 router.delete("/:id", deleteWorkflow);
 router.post("/:id/activate", activateWorkflow);
 router.post("/:id/deactivate", deactivateWorkflow);
+router.post("/:id/run", triggerManualRun);
 
 export default router;

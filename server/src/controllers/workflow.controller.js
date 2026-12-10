@@ -1,3 +1,4 @@
+import { syncScheduledJob } from "../engine/scheduler.js";
 import pool from "../config/db.js";
 import { isValidBigIntId } from "../utils/validators.js";
 import { validateWorkflowPayload } from "../utils/workflowValidator.js";
@@ -263,6 +264,18 @@ export async function updateWorkflow(req, res) {
         // Delete edges BEFORE nodes because workflow_edges references workflow_nodes without ON DELETE CASCADE
         await client.query(
             `DELETE FROM workflow_edges WHERE workflow_id = $1`,
+            [workflowId]
+        );
+
+        // Preserve historical execution logs before replacing nodes
+        await client.query(
+            `
+                UPDATE execution_logs
+                SET node_id = NULL
+                WHERE node_id IN (
+                    SELECT node_id FROM workflow_nodes WHERE workflow_id = $1
+                )
+            `,
             [workflowId]
         );
 

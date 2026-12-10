@@ -97,3 +97,29 @@ export async function deactivateWorkflow(workflowId) {
         method: "POST"
     });
 }
+// --- Milestone 4: Executions & Logs ---
+
+export async function runWorkflow(workflowId, payload = {}) {
+    return apiRequest(`/workflows/${workflowId}/run`, {
+        method: "POST",
+        body: JSON.stringify({ payload })
+    });
+}
+
+export async function getRuns({ workspaceId, workflowId = "", status = "all" }) {
+    const params = new URLSearchParams({
+        workspaceId: String(workspaceId),
+        workflowId: String(workflowId),
+        status
+    });
+
+    return apiRequest(`/runs?${params.toString()}`, {
+        method: "GET"
+    });
+}
+
+export async function getRunDetails(runId) {
+    return apiRequest(`/runs/${runId}`, {
+        method: "GET"
+    });
+}
