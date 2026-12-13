@@ -1,7 +1,14 @@
 import pool from "../config/db.js";
+import { publishRunEvent } from "../config/pubsub.js";
 import { executeNode } from "./nodeExecutors.js";
 
 export async function createQueuedRun({ workflowId, triggerPayload = {} }) {
+    const wfMeta = await pool.query(
+        `SELECT workspace_id FROM workflows WHERE workflow_id = $1`,
+        [workflowId]
+    );
+    const workspaceId = wfMeta.rows[0]?.workspace_id || null;
+
     const triggerCheck = await pool.query(
         `
             SELECT node_id
@@ -27,7 +34,17 @@ export async function createQueuedRun({ workflowId, triggerPayload = {} }) {
         [workflowId, JSON.stringify(triggerPayload)]
     );
 
-    return result.rows[0];
+    const run = result.rows[0];
+
+    await publishRunEvent(workspaceId, {
+        type: "run:queued",
+        runId: String(run.run_id),
+        workflowId: String(run.workflow_id),
+        status: run.status,
+        run
+    });
+
+    return run;
 }
 
 export async function executeWorkflow({
@@ -109,6 +126,14 @@ export async function executeWorkflow({
         run = runInsert.rows[0];
     }
 
+    await publishRunEvent(workspaceId, {
+        type: "run:started",
+        runId: String(run.run_id),
+        workflowId: String(run.workflow_id),
+        status: run.status,
+        startedAt: run.started_at
+    });
+
     const logs = [];
     const nodeMap = new Map(nodes.map((n) => [String(n.node_id), n]));
     const outgoingEdges = new Map();
@@ -165,7 +190,17 @@ export async function executeWorkflow({
                 ]
             );
 
-            logs.push(logInsert.rows[0]);
+            const createdLog = logInsert.rows[0];
+            logs.push(createdLog);
+
+            await publishRunEvent(workspaceId, {
+                type: "node:completed",
+                runId: String(run.run_id),
+                workflowId: String(run.workflow_id),
+                nodeId: String(node.node_id),
+                nodeName: node.node_name,
+                log: createdLog
+            });
 
             const nextEdges = outgoingEdges.get(currentId) || [];
             for (const edge of nextEdges) {
@@ -200,7 +235,19 @@ export async function executeWorkflow({
                 ]
             );
 
-            logs.push(logInsert.rows[0]);
+            const failedLog = logInsert.rows[0];
+            logs.push(failedLog);
+
+            await publishRunEvent(workspaceId, {
+                type: "node:failed",
+                runId: String(run.run_id),
+                workflowId: String(run.workflow_id),
+                nodeId: String(node.node_id),
+                nodeName: node.node_name,
+                error: failedLog.error_message,
+                log: failedLog
+            });
+
             break;
         }
     }
@@ -218,5 +265,14 @@ export async function executeWorkflow({
     );
 
     run = runUpdate.rows[0];
+
+    await publishRunEvent(workspaceId, {
+        type: failed ? "run:failed" : "run:completed",
+        runId: String(run.run_id),
+        workflowId: String(run.workflow_id),
+        status: run.status,
+        completedAt: run.completed_at
+    });
+
     return { run, logs };
 }
