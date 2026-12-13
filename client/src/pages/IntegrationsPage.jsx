@@ -7,6 +7,7 @@ import {
     Pencil,
     Plug,
     Plus,
+    Sparkles,
     Trash2
 } from "lucide-react";
 import {
@@ -22,6 +23,8 @@ const PROVIDERS = [
     { id: "smtp", label: "SMTP Email", icon: Mail, description: "Send workflow emails via your SMTP server." },
     { id: "slack", label: "Slack Webhook", icon: MessageSquare, description: "Post alerts into Slack channels." },
     { id: "discord", label: "Discord Webhook", icon: MessageSquare, description: "Send notifications to Discord servers." },
+    { id: "gemini", label: "Google Gemini AI", icon: Sparkles, description: "Run Gemini models inside AI Prompt workflow nodes." },
+    { id: "openai", label: "OpenAI", icon: Sparkles, description: "Run OpenAI GPT models inside AI Prompt workflow nodes." },
     { id: "custom_api", label: "Custom API Key", icon: KeyRound, description: "Store encrypted API keys for external services." }
 ];
 
@@ -29,7 +32,10 @@ const INPUT_CLASS =
     "mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none";
 
 function getProviderMeta(providerId) {
-    return PROVIDERS.find((p) => p.id === providerId) || PROVIDERS[3];
+    return (
+        PROVIDERS.find((p) => p.id === providerId) ||
+        PROVIDERS[PROVIDERS.length - 1]
+    );
 }
 
 function IntegrationsPage() {
@@ -116,6 +122,10 @@ function IntegrationsPage() {
             setCreds({ host: "", port: "587", user: "", pass: "", from: "" });
         } else if (nextProvider === "slack" || nextProvider === "discord") {
             setCreds({ channel_name: "", webhook_url: "" });
+        } else if (nextProvider === "gemini") {
+            setCreds({ default_model: "gemini-2.5-flash", api_key: "" });
+        } else if (nextProvider === "openai") {
+            setCreds({ default_model: "gpt-4o-mini", api_key: "" });
         } else {
             setCreds({ label: "", base_url: "", api_key: "" });
         }
@@ -188,7 +198,7 @@ function IntegrationsPage() {
                     <p className="text-sm text-zinc-500">WORKSPACE / INTEGRATIONS</p>
                     <h2 className="mt-2 text-3xl font-bold">Integrations</h2>
                     <p className="mt-2 text-zinc-400">
-                        Connect external services with AES-256-GCM encrypted credentials.
+                        Connect external services and AI providers with AES-256-GCM encrypted credentials.
                     </p>
                 </div>
 
@@ -242,7 +252,7 @@ function IntegrationsPage() {
                     <Plug className="mx-auto h-10 w-10 text-zinc-600" />
                     <h3 className="mt-4 text-lg font-semibold">No integrations connected</h3>
                     <p className="mt-2 text-sm text-zinc-400">
-                        Connect SMTP, Slack, Discord, or custom API keys for your workspace.
+                        Connect SMTP, Slack, Discord, Google Gemini, OpenAI, or custom API keys for your workspace.
                     </p>
                 </div>
             ) : (
@@ -450,6 +460,46 @@ function IntegrationsPage() {
                                 </>
                             )}
 
+                            {(provider === "gemini" || provider === "openai") && (
+                                <>
+                                    <div>
+                                        <label className="block text-xs text-zinc-300">
+                                            Default Model (optional)
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={creds.default_model || ""}
+                                            onChange={(e) =>
+                                                setCreds({ ...creds, default_model: e.target.value })
+                                            }
+                                            placeholder={
+                                                provider === "gemini"
+                                                    ? "gemini-2.5-flash"
+                                                    : "gpt-4o-mini"
+                                            }
+                                            className={INPUT_CLASS}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs text-zinc-300">
+                                            API Key {editingItem ? "(leave blank to keep existing)" : ""}
+                                        </label>
+                                        <input
+                                            type="password"
+                                            required={!editingItem}
+                                            value={creds.api_key || ""}
+                                            onChange={(e) =>
+                                                setCreds({ ...creds, api_key: e.target.value })
+                                            }
+                                            placeholder={
+                                                provider === "gemini" ? "AIza..." : "sk-..."
+                                            }
+                                            className={INPUT_CLASS}
+                                        />
+                                    </div>
+                                </>
+                            )}
+
                             {provider === "custom_api" && (
                                 <>
                                     <div>
@@ -459,7 +509,7 @@ function IntegrationsPage() {
                                             required
                                             value={creds.label || ""}
                                             onChange={(e) => setCreds({ ...creds, label: e.target.value })}
-                                            placeholder="e.g., Stripe or OpenAI"
+                                            placeholder="e.g., Stripe"
                                             className={INPUT_CLASS}
                                         />
                                     </div>

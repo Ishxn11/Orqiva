@@ -65,27 +65,42 @@ export const NODE_CATALOG = [
 
     // --- ACTIONS ---
     {
-     node_type: "action",
-     subtype: "send_slack",
-     label: "Send Slack Message",
-     shortLabel: "Slack",
-     defaultDescription: "Post a message using your connected Slack integration.",
-     defaultConfig: {
-         message: "Orqiva alert: {{payload.status}}"
-     }
- },
- {
-     node_type: "action",
-     subtype: "send_discord",
-     label: "Send Discord Message",
-     shortLabel: "Discord",
-     defaultDescription: "Post a message using your connected Discord integration.",
-     defaultConfig: {
-         username: "Orqiva",
-         message: "Orqiva alert: {{payload.status}}"
-     }
- },
-    { 
+        node_type: "action",
+        subtype: "ai_prompt",
+        label: "AI Prompt",
+        shortLabel: "AI",
+        defaultDescription: "Generate text or structured JSON with Gemini or OpenAI.",
+        defaultConfig: {
+            provider: "gemini",
+            model: "",
+            systemPrompt: "You are a concise workflow automation assistant.",
+            prompt: "Summarize this payload: {{payload}}",
+            temperature: 0.7,
+            responseFormat: "text"
+        }
+    },
+    {
+        node_type: "action",
+        subtype: "send_slack",
+        label: "Send Slack Message",
+        shortLabel: "Slack",
+        defaultDescription: "Post a message using your connected Slack integration.",
+        defaultConfig: {
+            message: "Orqiva alert: {{payload.status}}"
+        }
+    },
+    {
+        node_type: "action",
+        subtype: "send_discord",
+        label: "Send Discord Message",
+        shortLabel: "Discord",
+        defaultDescription: "Post a message using your connected Discord integration.",
+        defaultConfig: {
+            username: "Orqiva",
+            message: "Orqiva alert: {{payload.status}}"
+        }
+    },
+    {
         node_type: "action",
         subtype: "send_email",
         label: "Send Email",

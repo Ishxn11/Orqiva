@@ -6,8 +6,16 @@ import {
     encryptCredentials,
     maskCredentials
 } from "../utils/crypto.js";
+import { testAiConnection } from "../engine/aiClient.js";
 
-const SUPPORTED_PROVIDERS = ["smtp", "slack", "discord", "custom_api"];
+const SUPPORTED_PROVIDERS = [
+    "smtp",
+    "slack",
+    "discord",
+    "gemini",
+    "openai",
+    "custom_api"
+];
 
 function validateProviderCredentials(provider, creds, isUpdate = false) {
     const c = creds && typeof creds === "object" ? creds : {};
@@ -31,6 +39,13 @@ function validateProviderCredentials(provider, creds, isUpdate = false) {
         case "discord":
             if (!isUpdate && (!c.webhook_url || !c.webhook_url.startsWith("https://"))) {
                 return "Discord requires a valid https:// webhook URL.";
+            }
+            return null;
+
+        case "gemini":
+        case "openai":
+            if (!isUpdate && (!c.api_key || !String(c.api_key).trim())) {
+                return `${provider === "gemini" ? "Gemini" : "OpenAI"} API key is required.`;
             }
             return null;
 
@@ -306,6 +321,14 @@ export async function testIntegration(req, res) {
                 detail = ok
                     ? `${provider} webhook URL format verified.`
                     : "Webhook URL must use https://.";
+            } else if (provider === "gemini" || provider === "openai") {
+                const testRes = await testAiConnection({
+                    provider,
+                    apiKey: creds.api_key,
+                    model: creds.default_model
+                });
+                ok = Boolean(testRes.ok);
+                detail = `${provider === "gemini" ? "Gemini" : "OpenAI"} verified (${testRes.model}).`;
             } else if (provider === "custom_api") {
                 ok = Boolean(creds.api_key && creds.api_key.length >= 4);
                 detail = ok

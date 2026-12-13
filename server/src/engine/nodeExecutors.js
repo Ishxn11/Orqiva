@@ -2,6 +2,7 @@ import pool from "../config/db.js";
 import { decryptCredentials } from "../utils/crypto.js";
 import nodemailer from "nodemailer";
 import { getValueByPath, resolveConfigTemplates } from "./templateResolver.js";
+import { runAiPrompt } from "./aiClient.js";
 
 const MAX_SYNC_DELAY_MS = 15000;
 const HTTP_TIMEOUT_MS = 10000;
@@ -200,6 +201,65 @@ async function sendIntegrationWebhook(provider, payload, context) {
     }
 }
 
+async function aiPromptAction(config, context) {
+    const provider = String(config.provider || "gemini").toLowerCase();
+    if (!["gemini", "openai"].includes(provider)) {
+        throw new Error(`Unsupported AI provider "${provider}". Use "gemini" or "openai".`);
+    }
+
+    let apiKey =
+        provider === "gemini"
+            ? process.env.GEMINI_API_KEY
+            : process.env.OPENAI_API_KEY;
+    let defaultModel = "";
+    let source = "env";
+
+    if (context?.workspaceId) {
+        const intResult = await pool.query(
+            `
+                SELECT credentials
+                FROM integrations
+                WHERE workspace_id = $1
+                  AND provider = $2
+                  AND connection_status = 'connected'
+                ORDER BY created_at DESC
+                LIMIT 1
+            `,
+            [context.workspaceId, provider]
+        );
+
+        if (intResult.rows[0]?.credentials) {
+            const decrypted = decryptCredentials(intResult.rows[0].credentials);
+            if (decrypted.api_key) {
+                apiKey = decrypted.api_key;
+                defaultModel = decrypted.default_model || "";
+                source = "workspace_integration";
+            }
+        }
+    }
+
+    if (!apiKey) {
+        throw new Error(
+            `No connected ${provider} integration found. Connect one under Integrations first.`
+        );
+    }
+
+    const result = await runAiPrompt({
+        provider,
+        apiKey,
+        model: (config.model || defaultModel || "").trim(),
+        systemPrompt: config.systemPrompt || "",
+        prompt: config.prompt || "",
+        temperature: config.temperature ?? 0.7,
+        responseFormat: config.responseFormat || "text"
+    });
+
+    return {
+        ...result,
+        source
+    };
+}
+
 export async function executeNode(node, context) {
     const subtype = node.node_config?.subtype;
     const rawConfig = node.node_config?.config || {};
@@ -312,30 +372,34 @@ export async function executeNode(node, context) {
         }
 
         case "send_email":
-            return sendEmailAction(config);
+            return sendEmailAction(config, context);
 
         case "send_slack":
-         if (!config.message || !config.message.trim()) {
-             throw new Error("Send Slack Message requires non-empty message text.");
-         }
-         return sendIntegrationWebhook(
-             "slack",
-             { text: config.message.trim() },
-             context
-         );
+            if (!config.message || !config.message.trim()) {
+                throw new Error("Send Slack Message requires non-empty message text.");
+            }
+            return sendIntegrationWebhook(
+                "slack",
+                { text: config.message.trim() },
+                context
+            );
 
         case "send_discord":
-         if (!config.message || !config.message.trim()) {
-             throw new Error("Send Discord Message requires non-empty message text.");
-         }
-         return sendIntegrationWebhook(
-             "discord",
-             {
-                 username: (config.username || "Orqiva").trim(),
-                 content: config.message.trim()
-             },
-             context
-         );
+            if (!config.message || !config.message.trim()) {
+                throw new Error("Send Discord Message requires non-empty message text.");
+            }
+            return sendIntegrationWebhook(
+                "discord",
+                {
+                    username: (config.username || "Orqiva").trim(),
+                    content: config.message.trim()
+                },
+                context
+            );
+
+        case "ai_prompt":
+            return aiPromptAction(config, context);
+
         default:
             throw new Error(`Unsupported node subtype: ${subtype}`);
     }

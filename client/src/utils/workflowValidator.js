@@ -1,6 +1,8 @@
 const VALID_HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const VALID_OPERATORS = ["equals", "not_equals", "greater_than", "less_than", "contains"];
 const VALID_DELAY_UNITS = ["seconds", "minutes", "hours"];
+const VALID_AI_PROVIDERS = ["gemini", "openai"];
+const VALID_AI_FORMATS = ["text", "json"];
 
 export function validateSingleNode(nodeData) {
     const errors = [];
@@ -86,12 +88,35 @@ export function validateSingleNode(nodeData) {
 
         case "send_slack":
         case "send_discord":
-         if (typeof config.message !== "string" || !config.message.trim()) {
-             errors.push("Message text cannot be empty.");
+            if (typeof config.message !== "string" || !config.message.trim()) {
+                errors.push("Message text cannot be empty.");
             }
             break;
-        
-            default:
+
+        case "ai_prompt": {
+            const provider = String(config.provider || "").toLowerCase();
+            if (!VALID_AI_PROVIDERS.includes(provider)) {
+                errors.push("Select a valid AI provider (Gemini or OpenAI).");
+            }
+            if (typeof config.prompt !== "string" || !config.prompt.trim()) {
+                errors.push("Prompt cannot be empty.");
+            }
+            if (
+                config.responseFormat &&
+                !VALID_AI_FORMATS.includes(config.responseFormat)
+            ) {
+                errors.push("Output format must be Text or Strict JSON.");
+            }
+            if (config.temperature !== undefined && config.temperature !== "") {
+                const temp = Number(config.temperature);
+                if (!Number.isFinite(temp) || temp < 0 || temp > 2) {
+                    errors.push("Temperature must be between 0 and 2.");
+                }
+            }
+            break;
+        }
+
+        default:
             errors.push(`Unsupported node subtype: ${subtype}`);
     }
 

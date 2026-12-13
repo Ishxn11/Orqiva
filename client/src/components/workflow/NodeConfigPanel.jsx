@@ -176,33 +176,33 @@ function NodeConfigPanel({ workflowId, selectedNode, onSaveConfig, onDeleteNode 
                                 <div>
                                     <label className="block text-xs text-zinc-300">
                                         Webhook Path
-                                        <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-2.5">
-    <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium text-zinc-400">
-            Webhook URL
-        </span>
-        <button
-            type="button"
-            onClick={() => {
-                const cleanPath = (config.path || "").startsWith("/")
-                    ? config.path
-                    : `/${config.path || ""}`;
-                const fullUrl = `${API_URL}/api/webhooks/${workflowId}${cleanPath === "/" ? "" : cleanPath}`;
-                navigator.clipboard.writeText(fullUrl);
-                setCopiedWebhook(true);
-                setTimeout(() => setCopiedWebhook(false), 1800);
-            }}
-            className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-blue-400 hover:underline"
-        >
-            <Copy className="h-3 w-3" />
-            {copiedWebhook ? "Copied!" : "Copy"}
-        </button>
-    </div>
-    <p className="mt-1 break-all font-mono text-[11px] text-zinc-300">
-        {`${API_URL}/api/webhooks/${workflowId}${(config.path || "").startsWith("/") ? config.path : `/${config.path || ""}`}`}
-    </p>
-</div>
                                     </label>
+                                    <div className="mt-1.5 rounded-lg border border-zinc-800 bg-zinc-950 p-2.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-[11px] font-medium text-zinc-400">
+                                                Webhook URL
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const cleanPath = (config.path || "").startsWith("/")
+                                                        ? config.path
+                                                        : `/${config.path || ""}`;
+                                                    const fullUrl = `${API_URL}/api/webhooks/${workflowId}${cleanPath === "/" ? "" : cleanPath}`;
+                                                    navigator.clipboard.writeText(fullUrl);
+                                                    setCopiedWebhook(true);
+                                                    setTimeout(() => setCopiedWebhook(false), 1800);
+                                                }}
+                                                className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-blue-400 hover:underline"
+                                            >
+                                                <Copy className="h-3 w-3" />
+                                                {copiedWebhook ? "Copied!" : "Copy"}
+                                            </button>
+                                        </div>
+                                        <p className="mt-1 break-all font-mono text-[11px] text-zinc-300">
+                                            {`${API_URL}/api/webhooks/${workflowId}${(config.path || "").startsWith("/") ? config.path : `/${config.path || ""}`}`}
+                                        </p>
+                                    </div>
                                     <input
                                         type="text"
                                         value={config.path || ""}
@@ -449,42 +449,148 @@ function NodeConfigPanel({ workflowId, selectedNode, onSaveConfig, onDeleteNode 
                                 </div>
                             </>
                         )}
-{subtype === "send_slack" && (
-    <div>
-        <label className="block text-xs text-zinc-300">Slack Message</label>
-        <textarea
-            rows={3}
-            value={config.message || ""}
-            onChange={(e) => updateField("message", e.target.value)}
-            placeholder="New event: {{payload.status}}"
-            className={INPUT_CLASS}
-        />
-    </div>
-)}
 
-{subtype === "send_discord" && (
-    <>
-        <div>
-            <label className="block text-xs text-zinc-300">Bot Username</label>
-            <input
-                type="text"
-                value={config.username || "Orqiva"}
-                onChange={(e) => updateField("username", e.target.value)}
-                className={INPUT_CLASS}
-            />
-        </div>
-        <div>
-            <label className="block text-xs text-zinc-300">Discord Message</label>
-            <textarea
-                rows={3}
-                value={config.message || ""}
-                onChange={(e) => updateField("message", e.target.value)}
-                placeholder="New event: {{payload.status}}"
-                className={INPUT_CLASS}
-            />
-        </div>
-    </>
-)}
+                        {subtype === "send_slack" && (
+                            <div>
+                                <label className="block text-xs text-zinc-300">
+                                    Slack Message
+                                </label>
+                                <textarea
+                                    rows={3}
+                                    value={config.message || ""}
+                                    onChange={(e) => updateField("message", e.target.value)}
+                                    placeholder="New event: {{payload.status}}"
+                                    className={INPUT_CLASS}
+                                />
+                            </div>
+                        )}
+
+                        {subtype === "send_discord" && (
+                            <>
+                                <div>
+                                    <label className="block text-xs text-zinc-300">
+                                        Bot Username
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={config.username || "Orqiva"}
+                                        onChange={(e) => updateField("username", e.target.value)}
+                                        className={INPUT_CLASS}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs text-zinc-300">
+                                        Discord Message
+                                    </label>
+                                    <textarea
+                                        rows={3}
+                                        value={config.message || ""}
+                                        onChange={(e) => updateField("message", e.target.value)}
+                                        placeholder="New event: {{payload.status}}"
+                                        className={INPUT_CLASS}
+                                    />
+                                </div>
+                            </>
+                        )}
+
+                        {subtype === "ai_prompt" && (
+                            <>
+                                <div>
+                                    <label className="block text-xs text-zinc-300">
+                                        AI Provider
+                                    </label>
+                                    <select
+                                        value={config.provider || "gemini"}
+                                        onChange={(e) => updateField("provider", e.target.value)}
+                                        className={INPUT_CLASS}
+                                    >
+                                        <option value="gemini">Google Gemini</option>
+                                        <option value="openai">OpenAI</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-xs text-zinc-300">
+                                        Model (optional)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={config.model || ""}
+                                        onChange={(e) => updateField("model", e.target.value)}
+                                        placeholder={
+                                            (config.provider || "gemini") === "gemini"
+                                                ? "gemini-2.5-flash"
+                                                : "gpt-4o-mini"
+                                        }
+                                        className={INPUT_CLASS}
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label className="block text-xs text-zinc-300">
+                                            Output Format
+                                        </label>
+                                        <select
+                                            value={config.responseFormat || "text"}
+                                            onChange={(e) =>
+                                                updateField("responseFormat", e.target.value)
+                                            }
+                                            className={INPUT_CLASS}
+                                        >
+                                            <option value="text">Text</option>
+                                            <option value="json">Strict JSON</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs text-zinc-300">
+                                            Temperature
+                                        </label>
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            max={2}
+                                            step={0.1}
+                                            value={config.temperature ?? 0.7}
+                                            onChange={(e) =>
+                                                updateField("temperature", Number(e.target.value))
+                                            }
+                                            className={INPUT_CLASS}
+                                        />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="block text-xs text-zinc-300">
+                                        System Prompt (optional)
+                                    </label>
+                                    <textarea
+                                        rows={2}
+                                        value={config.systemPrompt || ""}
+                                        onChange={(e) =>
+                                            updateField("systemPrompt", e.target.value)
+                                        }
+                                        placeholder="You are a concise assistant..."
+                                        className={INPUT_CLASS}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs text-zinc-300">
+                                        Prompt
+                                    </label>
+                                    <textarea
+                                        rows={4}
+                                        value={config.prompt || ""}
+                                        onChange={(e) => updateField("prompt", e.target.value)}
+                                        placeholder="Summarize this event: {{payload}}"
+                                        className={INPUT_CLASS}
+                                    />
+                                    <p className="mt-1 text-[11px] text-zinc-500">
+                                        Reference output downstream via{" "}
+                                        <code className="text-zinc-300">
+                                            {"{{steps." + (nodeName || "AI Prompt") + ".text}}"}
+                                        </code>
+                                    </p>
+                                </div>
+                            </>
+                        )}
                     </div>
                 </div>
 

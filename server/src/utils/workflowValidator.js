@@ -3,12 +3,22 @@ const VALID_NODE_TYPES = ["trigger", "condition", "action"];
 const SUBTYPES_BY_TYPE = {
     trigger: ["manual_trigger", "webhook_trigger", "schedule_trigger"],
     condition: ["if_else", "comparison"],
-    action: ["send_email", "http_request", "delay", "log_message", "send_slack", "send_discord"]
+    action: [
+        "send_email",
+        "http_request",
+        "delay",
+        "log_message",
+        "send_slack",
+        "send_discord",
+        "ai_prompt"
+    ]
 };
 
 const VALID_HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const VALID_OPERATORS = ["equals", "not_equals", "greater_than", "less_than", "contains"];
 const VALID_DELAY_UNITS = ["seconds", "minutes", "hours"];
+const VALID_AI_PROVIDERS = ["gemini", "openai"];
+const VALID_AI_FORMATS = ["text", "json"];
 
 function validateNodeConfig(subtype, config) {
     const errors = [];
@@ -90,10 +100,34 @@ function validateNodeConfig(subtype, config) {
 
         case "send_slack":
         case "send_discord":
-         if (typeof cfg.message !== "string" || !cfg.message.trim()) {
-             errors.push("Message text cannot be empty.");
-         }
-         break;
+            if (typeof cfg.message !== "string" || !cfg.message.trim()) {
+                errors.push("Message text cannot be empty.");
+            }
+            break;
+
+        case "ai_prompt": {
+            const provider = String(cfg.provider || "").toLowerCase();
+            if (!VALID_AI_PROVIDERS.includes(provider)) {
+                errors.push("AI Prompt action requires a valid provider (gemini or openai).");
+            }
+            if (typeof cfg.prompt !== "string" || !cfg.prompt.trim()) {
+                errors.push("AI Prompt action requires a non-empty prompt.");
+            }
+            if (
+                cfg.responseFormat !== undefined &&
+                cfg.responseFormat !== "" &&
+                !VALID_AI_FORMATS.includes(cfg.responseFormat)
+            ) {
+                errors.push("AI Prompt responseFormat must be 'text' or 'json'.");
+            }
+            if (cfg.temperature !== undefined && cfg.temperature !== "") {
+                const temp = Number(cfg.temperature);
+                if (!Number.isFinite(temp) || temp < 0 || temp > 2) {
+                    errors.push("AI Prompt temperature must be a number between 0 and 2.");
+                }
+            }
+            break;
+        }
 
         default:
             errors.push(`Unsupported node subtype: ${subtype}`);

@@ -7,6 +7,8 @@ const SECRET_FIELDS_BY_PROVIDER = {
     smtp: ["pass"],
     slack: ["webhook_url"],
     discord: ["webhook_url"],
+    gemini: ["api_key"],
+    openai: ["api_key"],
     custom_api: ["api_key"]
 };
 
