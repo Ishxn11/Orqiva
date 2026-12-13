@@ -1,7 +1,8 @@
 import { Router } from "express";
 import pool from "../config/db.js";
 import { isValidBigIntId } from "../utils/validators.js";
-import { executeWorkflow } from "../engine/workflowEngine.js";
+import { createQueuedRun } from "../engine/workflowEngine.js";
+import { enqueueWorkflowRun } from "../queues/workflow.queue.js";
 
 const router = Router();
 
@@ -69,17 +70,23 @@ async function handleWebhook(req, res) {
             }
         };
 
-        const { run, logs } = await executeWorkflow({
+        const run = await createQueuedRun({
+            workflowId,
+            triggerPayload
+        });
+
+        await enqueueWorkflowRun({
+            runId: run.run_id,
             workflowId,
             triggerPayload,
             triggerSubtype: "webhook_trigger"
         });
 
-        return res.status(200).json({
+        return res.status(202).json({
             received: true,
+            queued: true,
             run_id: run.run_id,
-            status: run.status,
-            steps_executed: logs.length
+            status: run.status
         });
     } catch (error) {
         console.error("Error in handleWebhook:", error);

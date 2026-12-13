@@ -1,6 +1,7 @@
 import pool from "../config/db.js";
 import { isValidBigIntId } from "../utils/validators.js";
-import { executeWorkflow } from "../engine/workflowEngine.js";
+import { createQueuedRun, executeWorkflow } from "../engine/workflowEngine.js";
+import { enqueueWorkflowRun } from "../queues/workflow.queue.js";
 
 export async function triggerManualRun(req, res) {
     try {
@@ -32,18 +33,40 @@ export async function triggerManualRun(req, res) {
                 ? req.body.payload
                 : {};
 
-        const { run, logs } = await executeWorkflow({
+        // Keep Vitest integration tests synchronous without requiring a separate worker process
+        if (process.env.NODE_ENV === "test") {
+            const { run, logs } = await executeWorkflow({
+                workflowId,
+                triggerPayload: payload
+            });
+
+            return res.status(201).json({
+                message:
+                    run.status === "completed"
+                        ? "Workflow executed successfully."
+                        : "Workflow execution failed.",
+                run,
+                logs
+            });
+        }
+
+        // Production / dev path: create queued run in PostgreSQL & enqueue in Redis/BullMQ
+        const run = await createQueuedRun({
             workflowId,
             triggerPayload: payload
         });
 
-        return res.status(201).json({
-            message:
-                run.status === "completed"
-                    ? "Workflow executed successfully."
-                    : "Workflow execution failed.",
+        await enqueueWorkflowRun({
+            runId: run.run_id,
+            workflowId,
+            triggerPayload: payload
+        });
+
+        return res.status(202).json({
+            message: "Workflow execution queued.",
+            queued: true,
             run,
-            logs
+            logs: []
         });
     } catch (error) {
         if (error.statusCode) {

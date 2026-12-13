@@ -62,12 +62,15 @@ function ExecutionsPage() {
         async function loadWorkspaces() {
             try {
                 const data = await getWorkspaces();
-                setWorkspaces(data.workspaces);
-                if (data.workspaces.length > 0) {
+                setWorkspaces(data.workspaces || []);
+                if (data.workspaces?.length > 0) {
                     setSelectedWorkspaceId(String(data.workspaces[0].workspace_id));
+                } else {
+                    setLoadingRuns(false);
                 }
             } catch (err) {
                 setError(err.message);
+                setLoadingRuns(false);
             }
         }
 
@@ -80,7 +83,7 @@ function ExecutionsPage() {
         async function loadWorkspaceWorkflows() {
             try {
                 const data = await getWorkflows({ workspaceId: selectedWorkspaceId });
-                setWorkflows(data.workflows);
+                setWorkflows(data.workflows || []);
             } catch {
                 setWorkflows([]);
             }
@@ -104,14 +107,15 @@ function ExecutionsPage() {
                 workflowId: workflowFilter,
                 status: statusFilter
             });
-            setRuns(data.runs);
+            const fetchedRuns = data.runs || [];
+            setRuns(fetchedRuns);
 
-            if (data.runs.length > 0) {
+            if (fetchedRuns.length > 0) {
                 setSelectedRunId((prev) => {
-                    if (prev && data.runs.some((r) => String(r.run_id) === String(prev))) {
+                    if (prev && fetchedRuns.some((r) => String(r.run_id) === String(prev))) {
                         return prev;
                     }
-                    return String(data.runs[0].run_id);
+                    return String(fetchedRuns[0].run_id);
                 });
             } else {
                 setSelectedRunId(null);
@@ -148,6 +152,27 @@ function ExecutionsPage() {
 
         loadDetails();
     }, [selectedRunId]);
+
+    // Auto-poll every 2s while any run is queued or running
+    useEffect(() => {
+        const hasActiveRun =
+            runs.some((r) => r.status === "queued" || r.status === "running") ||
+            runDetails?.run?.status === "queued" ||
+            runDetails?.run?.status === "running";
+
+        if (!hasActiveRun) return;
+
+        const interval = setInterval(() => {
+            loadRuns();
+            if (selectedRunId) {
+                getRunDetails(selectedRunId)
+                    .then((data) => setRunDetails(data))
+                    .catch(() => {});
+            }
+        }, 2000);
+
+        return () => clearInterval(interval);
+    }, [runs, runDetails, selectedRunId, loadRuns]);
 
     return (
         <div>
@@ -241,7 +266,6 @@ function ExecutionsPage() {
 
             {/* Runs List & Log Inspector */}
             <div className="grid gap-6 lg:grid-cols-12">
-                {/* Left: Runs List */}
                 <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 lg:col-span-5">
                     <h3 className="text-sm font-semibold text-white">
                         Recent Runs ({runs.length})
@@ -305,7 +329,6 @@ function ExecutionsPage() {
                     )}
                 </section>
 
-                {/* Right: Step-by-Step Execution Logs */}
                 <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 lg:col-span-7">
                     <h3 className="text-sm font-semibold text-white">
                         Execution Log Inspector
@@ -313,13 +336,12 @@ function ExecutionsPage() {
 
                     {loadingLogs ? (
                         <p className="mt-4 text-sm text-zinc-400">Loading step logs...</p>
-                    ) : !runDetails ? (
+                    ) : !runDetails?.run ? (
                         <p className="mt-4 text-sm text-zinc-500">
                             Select a run on the left to inspect its step-by-step output.
                         </p>
                     ) : (
                         <div className="mt-4 space-y-5">
-                            {/* Run Summary */}
                             <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
                                 <div className="flex items-center justify-between gap-3">
                                     <div>
@@ -363,13 +385,12 @@ function ExecutionsPage() {
                                 </div>
                             </div>
 
-                            {/* Step Logs */}
                             <div className="space-y-3">
                                 <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                                    Executed Steps ({runDetails.logs.length})
+                                    Executed Steps ({(runDetails.logs || []).length})
                                 </p>
 
-                                {runDetails.logs.map((log, index) => {
+                                {(runDetails.logs || []).map((log, index) => {
                                     const isFailed = log.status === "failed";
                                     const nodeName =
                                         log.output?.node_name || `Step ${index + 1}`;

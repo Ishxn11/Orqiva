@@ -428,9 +428,11 @@ function WorkflowEditorInner() {
                 const data = await runWorkflow(id, parsedPayload);
                 setRunModalOpen(false);
                 setLastRunId(data.run.run_id);
-                setStatusBanner(
-                    `Run #${data.run.run_id} finished with status "${data.run.status}" (${data.logs.length} steps).`
-                );
+               setStatusBanner(
+    data.queued
+        ? `Run #${data.run.run_id} queued in BullMQ worker.`
+        : `Run #${data.run.run_id} finished with status "${data.run.status}" (${data.logs.length} steps).`
+);
             } catch (err) {
                 setValidationErrors([err.message || "Failed to execute workflow."]);
             } finally {

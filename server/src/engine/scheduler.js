@@ -1,6 +1,8 @@
 import cron from "node-cron";
 import pool from "../config/db.js";
 import { executeWorkflow } from "./workflowEngine.js";
+import { createQueuedRun } from "./workflowEngine.js";
+import { enqueueWorkflowRun } from "../queues/workflow.queue.js";
 
 const activeTasks = new Map();
 
@@ -27,14 +29,17 @@ function registerInMemoryTask(workflowId, cronExpression, timezone = "UTC") {
         async () => {
             try {
                 console.log(`[Scheduler] Running scheduled workflow ${key}`);
-                await executeWorkflow({
-                    workflowId: key,
-                    triggerPayload: {
-                        scheduledAt: new Date().toISOString(),
-                        cron: cronExpression
-                    },
-                    triggerSubtype: "schedule_trigger"
-                });
+                const triggerPayload = {
+    scheduledAt: new Date().toISOString(),
+    cron: cronExpression
+};
+const run = await createQueuedRun({ workflowId: key, triggerPayload });
+await enqueueWorkflowRun({
+    runId: run.run_id,
+    workflowId: key,
+    triggerPayload,
+    triggerSubtype: "schedule_trigger"
+});
 
                 await pool.query(
                     `

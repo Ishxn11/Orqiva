@@ -1,12 +1,41 @@
 import pool from "../config/db.js";
 import { executeNode } from "./nodeExecutors.js";
 
+export async function createQueuedRun({ workflowId, triggerPayload = {} }) {
+    const triggerCheck = await pool.query(
+        `
+            SELECT node_id
+            FROM workflow_nodes
+            WHERE workflow_id = $1 AND node_type = 'trigger'
+            LIMIT 1
+        `,
+        [workflowId]
+    );
+
+    if (triggerCheck.rows.length === 0) {
+        const error = new Error("Workflow has no Trigger node to start execution.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const result = await pool.query(
+        `
+            INSERT INTO workflow_runs (workflow_id, status, trigger_payload)
+            VALUES ($1, 'queued', $2::jsonb)
+            RETURNING run_id, workflow_id, status, trigger_payload, started_at, completed_at, created_at
+        `,
+        [workflowId, JSON.stringify(triggerPayload)]
+    );
+
+    return result.rows[0];
+}
+
 export async function executeWorkflow({
     workflowId,
     triggerPayload = {},
-    triggerSubtype = null
+    triggerSubtype = null,
+    existingRunId = null
 }) {
-    // 1. Load workflow workspace_id, nodes, and edges from PostgreSQL
     const wfMeta = await pool.query(
         `SELECT workspace_id FROM workflows WHERE workflow_id = $1`,
         [workflowId]
@@ -51,21 +80,39 @@ export async function executeWorkflow({
         throw error;
     }
 
-    // 2. Create the workflow_runs record
-    const runInsert = await pool.query(
-        `
-            INSERT INTO workflow_runs (workflow_id, status, trigger_payload, started_at)
-            VALUES ($1, 'running', $2::jsonb, NOW())
-            RETURNING run_id, workflow_id, status, trigger_payload, started_at, completed_at, created_at
-        `,
-        [workflowId, JSON.stringify(triggerPayload)]
-    );
+    // Either transition an existing queued run to 'running', or create a new running row
+    let run;
+    if (existingRunId) {
+        const runUpdate = await pool.query(
+            `
+                UPDATE workflow_runs
+                SET status = 'running',
+                    started_at = NOW()
+                WHERE run_id = $1
+                RETURNING run_id, workflow_id, status, trigger_payload, started_at, completed_at, created_at
+            `,
+            [existingRunId]
+        );
+        run = runUpdate.rows[0];
+        if (!run) {
+            throw new Error(`Queued run ${existingRunId} not found.`);
+        }
+    } else {
+        const runInsert = await pool.query(
+            `
+                INSERT INTO workflow_runs (workflow_id, status, trigger_payload, started_at)
+                VALUES ($1, 'running', $2::jsonb, NOW())
+                RETURNING run_id, workflow_id, status, trigger_payload, started_at, completed_at, created_at
+            `,
+            [workflowId, JSON.stringify(triggerPayload)]
+        );
+        run = runInsert.rows[0];
+    }
 
-    let run = runInsert.rows[0];
     const logs = [];
-
     const nodeMap = new Map(nodes.map((n) => [String(n.node_id), n]));
     const outgoingEdges = new Map();
+
     for (const edge of edges) {
         const src = String(edge.source_node);
         if (!outgoingEdges.has(src)) {
@@ -121,7 +168,6 @@ export async function executeWorkflow({
             logs.push(logInsert.rows[0]);
 
             const nextEdges = outgoingEdges.get(currentId) || [];
-
             for (const edge of nextEdges) {
                 if (subtype === "if_else") {
                     const expectedHandle = output.matched ? "true" : "false";
@@ -131,7 +177,6 @@ export async function executeWorkflow({
                 } else if (subtype === "comparison" && !output.matched) {
                     continue;
                 }
-
                 queue.push(String(edge.target_node));
             }
         } catch (stepError) {
@@ -160,7 +205,6 @@ export async function executeWorkflow({
         }
     }
 
-    // 3. Finalize workflow_runs status and completed_at
     const finalStatus = failed ? "failed" : "completed";
     const runUpdate = await pool.query(
         `
@@ -174,6 +218,5 @@ export async function executeWorkflow({
     );
 
     run = runUpdate.rows[0];
-
     return { run, logs };
 }
