@@ -1,6 +1,6 @@
 # Orqiva — Visual Workflow Automation Platform
 
-[[https://github.com/<GITHUB_USERNAME>/Orqiva/actions/workflows/ci.yml/badge.svg]](https://github.com/Ishxn11/Orqiva/actions/workflows/ci.yml)
+[[https://github.com/Ishxn11/Orqiva/actions/workflows/ci.yml/badge.svg]](https://github.com/Ishxn11/Orqiva/actions/workflows/ci.yml)
 
 **Orqiva** is a full-stack, multi-tenant visual workflow automation platform (similar to n8n / Zapier) built with React, Express, PostgreSQL, Redis, and BullMQ. Teams can design acyclic node graphs visually, encrypt third-party credentials per workspace, run workflows asynchronously across distributed workers, and watch node-by-node execution logs stream in real time.
 

@@ -17,7 +17,7 @@ jobs:
         env:
           POSTGRES_DB: orqiva_test
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: test_password
+          POSTGRES_PASSWORD: Ishtele@13490
         ports:
           - 5432:5432
         options: >-
@@ -39,7 +39,7 @@ jobs:
 
       - name: Apply PostgreSQL schema and migrations
         env:
-          PGPASSWORD: test_password
+          PGPASSWORD: Ishtele@13490
         run: |
           psql -h localhost -U postgres -d orqiva_test -v ON_ERROR_STOP=1 -f database/schema.sql
           psql -h localhost -U postgres -d orqiva_test -v ON_ERROR_STOP=1 -f database/migrations/001_add_workflow_status.sql
@@ -56,8 +56,8 @@ jobs:
           DB_PORT: 5432
           DB_NAME: orqiva_test
           DB_USER: postgres
-          DB_PASSWORD: test_password
-          DATABASE_URL: postgres://postgres:test_password@localhost:5432/orqiva_test
+          DB_PASSWORD: Ishtele@13490
+          DATABASE_URL: postgres://postgres:Ishtele@13490@localhost:5432/orqiva_test
           JWT_SECRET: ci_test_jwt_secret_key_for_orqiva_actions_123456
           JWT_EXPIRES_IN: 1h
           ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
@@ -91,3 +91,5 @@ jobs:
         env:
           VITE_API_URL: http://localhost:5000
         run: npm run build
+
+
