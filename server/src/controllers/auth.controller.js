@@ -1,6 +1,16 @@
 import bcrypt from "bcrypt";
 import pool from "../config/db.js";
 import { generateToken } from "../utils/jwt.js";
+import { logAuditEvent } from "../utils/auditLogger.js";
+import {
+    clearRefreshCookie,
+    issueRefreshToken,
+    readRefreshCookie,
+    revokeAllUserRefreshTokens,
+    revokeRefreshToken,
+    rotateRefreshToken,
+    setRefreshCookie
+} from "../utils/refreshTokens.js";
 
 const SALT_ROUNDS = 10;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -56,6 +66,8 @@ export async function registerUser(req, res) {
 
         const newUser = result.rows[0];
         const token = generateToken(newUser);
+        const refresh = await issueRefreshToken({ userId: newUser.user_id, req });
+        setRefreshCookie(res, refresh.rawToken);
 
         return res.status(201).json({
             message: "User registered successfully!",
@@ -102,12 +114,22 @@ export async function loginUser(req, res) {
         const isPasswordValid = await bcrypt.compare(password, hashToCompare);
 
         if (!user || !isPasswordValid) {
+            await logAuditEvent({
+                actorUserId: user?.user_id || null,
+                action: "auth.login_failed",
+                resourceType: "user",
+                resourceId: user?.user_id || normalizedEmail,
+                req,
+                metadata: { email: normalizedEmail }
+            });
             return res.status(401).json({
                 message: "Invalid email or password."
             });
         }
 
         const token = generateToken(user);
+        const refresh = await issueRefreshToken({ userId: user.user_id, req });
+        setRefreshCookie(res, refresh.rawToken);
 
         return res.status(200).json({
             message: "Login successful!",
@@ -123,6 +145,99 @@ export async function loginUser(req, res) {
         console.error("Error in loginUser:", error);
         return res.status(500).json({
             message: "Internal server error while logging in."
+        });
+    }
+}
+
+export async function refreshSession(req, res) {
+    try {
+        const rawToken = readRefreshCookie(req);
+        const rotation = await rotateRefreshToken(rawToken, req);
+
+        if (!rotation.ok) {
+            clearRefreshCookie(res);
+
+            if (rotation.reason === "reuse_detected") {
+                await logAuditEvent({
+                    actorUserId: rotation.userId || null,
+                    action: "auth.refresh_reuse_detected",
+                    resourceType: "session",
+                    req,
+                    metadata: { reason: "revoked_token_replayed" }
+                });
+            }
+
+            return res.status(401).json({
+                message: "Session expired or revoked. Please log in again."
+            });
+        }
+
+        const userResult = await pool.query(
+            `SELECT user_id, name, email, created_at FROM users WHERE user_id = $1`,
+            [rotation.userId]
+        );
+        const user = userResult.rows[0];
+        if (!user) {
+            clearRefreshCookie(res);
+            return res.status(401).json({ message: "Account not found." });
+        }
+
+        const token = generateToken(user);
+        setRefreshCookie(res, rotation.rawToken);
+
+        return res.status(200).json({
+            token,
+            user
+        });
+    } catch (error) {
+        console.error("Error in refreshSession:", error);
+        return res.status(500).json({
+            message: "Internal server error while refreshing session."
+        });
+    }
+}
+
+export async function logoutUser(req, res) {
+    try {
+        const rawToken = readRefreshCookie(req);
+        if (rawToken) {
+            await revokeRefreshToken(rawToken);
+        }
+        clearRefreshCookie(res);
+
+        return res.status(200).json({
+            message: "Logged out successfully."
+        });
+    } catch (error) {
+        console.error("Error in logoutUser:", error);
+        return res.status(500).json({
+            message: "Internal server error while logging out."
+        });
+    }
+}
+
+export async function logoutAllDevices(req, res) {
+    try {
+        const revokedSessions = await revokeAllUserRefreshTokens(req.user.user_id);
+        clearRefreshCookie(res);
+
+        await logAuditEvent({
+            actorUserId: req.user.user_id,
+            action: "auth.logout_all",
+            resourceType: "session",
+            resourceId: req.user.user_id,
+            req,
+            metadata: { revokedSessions }
+        });
+
+        return res.status(200).json({
+            message: "Logged out of all devices.",
+            revokedSessions
+        });
+    } catch (error) {
+        console.error("Error in logoutAllDevices:", error);
+        return res.status(500).json({
+            message: "Internal server error while revoking sessions."
         });
     }
 }
@@ -208,8 +323,13 @@ export async function changePassword(req, res) {
             [newHash, req.user.user_id]
         );
 
+        // Revoke all other active sessions and issue a fresh cookie for this device
+        await revokeAllUserRefreshTokens(req.user.user_id);
+        const freshRefresh = await issueRefreshToken({ userId: req.user.user_id, req });
+        setRefreshCookie(res, freshRefresh.rawToken);
+
         return res.status(200).json({
-            message: "Password updated successfully."
+            message: "Password updated and all other sessions revoked."
         });
     } catch (error) {
         console.error("Error in changePassword:", error);

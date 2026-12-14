@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
     AlertTriangle,
     KeyRound,
+    LogOut,
     RefreshCw,
     Save,
     Shield,
@@ -45,6 +46,7 @@ function SettingsPage({ user, onUserUpdated }) {
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [savingPassword, setSavingPassword] = useState(false);
+    const [revokingSessions, setRevokingSessions] = useState(false);
 
     const [workspaces, setWorkspaces] = useState([]);
     const [selectedWorkspaceId, setSelectedWorkspaceId] = useState("");
@@ -153,11 +155,44 @@ function SettingsPage({ user, onUserUpdated }) {
             setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
-            setSuccess("Password changed successfully.");
+            setSuccess("Password changed and other sessions revoked.");
         } catch (err) {
             setError(err.message);
         } finally {
             setSavingPassword(false);
+        }
+    }
+
+    async function handleLogoutAllDevices() {
+        const confirmed = window.confirm(
+            "Log out of all devices and revoke every active refresh session?"
+        );
+        if (!confirmed) return;
+
+        setError("");
+        setSuccess("");
+        setRevokingSessions(true);
+
+        try {
+            const token = localStorage.getItem("orqiva_token");
+            const res = await fetch(`${API_BASE_URL}/auth/logout-all`, {
+                method: "POST",
+                credentials: "include",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data.message || "Failed to revoke sessions.");
+            }
+
+            localStorage.removeItem("orqiva_token");
+            window.dispatchEvent(new Event("orqiva:unauthorized"));
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setRevokingSessions(false);
         }
     }
 
@@ -205,7 +240,7 @@ function SettingsPage({ user, onUserUpdated }) {
                 <p className="text-sm text-zinc-500">ACCOUNT / SETTINGS</p>
                 <h2 className="mt-2 text-3xl font-bold">Settings</h2>
                 <p className="mt-2 text-zinc-400">
-                    Manage your profile, password security, workspace configuration, and audit logs.
+                    Manage your profile, password security, active sessions, and workspace configuration.
                 </p>
             </header>
 
@@ -325,7 +360,34 @@ function SettingsPage({ user, onUserUpdated }) {
                     </form>
                 </section>
 
-                {/* 3. Workspace Settings */}
+                {/* 3. Active Sessions & Revocation */}
+                <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                        <div>
+                            <div className="flex items-center gap-2.5">
+                                <LogOut className="h-4 w-4 text-red-400" />
+                                <h3 className="text-base font-semibold">
+                                    Active Sessions
+                                </h3>
+                            </div>
+                            <p className="mt-1 text-xs text-zinc-400">
+                                Immediately revoke all refresh tokens and sign out across every browser and device.
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            disabled={revokingSessions}
+                            onClick={handleLogoutAllDevices}
+                            className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20 disabled:opacity-50"
+                        >
+                            <LogOut className="h-3.5 w-3.5" />
+                            {revokingSessions ? "Revoking..." : "Log Out All Devices"}
+                        </button>
+                    </div>
+                </section>
+
+                {/* 4. Workspace Settings */}
                 <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
                     <h3 className="text-base font-semibold">Workspace Settings</h3>
 
@@ -412,7 +474,7 @@ function SettingsPage({ user, onUserUpdated }) {
                     )}
                 </section>
 
-                {/* 4. Security Audit Log (Owners & Admins only) */}
+                {/* 5. Security Audit Log (Owners & Admins only) */}
                 {canRename && selectedWorkspaceId && (
                     <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
                         <div className="flex items-center justify-between gap-3">

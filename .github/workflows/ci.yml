@@ -44,6 +44,7 @@ jobs:
           psql -h localhost -U postgres -d orqiva_test -v ON_ERROR_STOP=1 -f database/schema.sql
           psql -h localhost -U postgres -d orqiva_test -v ON_ERROR_STOP=1 -f database/migrations/001_add_workflow_status.sql
           psql -h localhost -U postgres -d orqiva_test -v ON_ERROR_STOP=1 -f database/migrations/002_add_audit_logs.sql
+          psql -h localhost -U postgres -d orqiva_test -v ON_ERROR_STOP=1 -f database/migrations/003_add_refresh_tokens.sql
 
       - name: Install server dependencies
         working-directory: server
