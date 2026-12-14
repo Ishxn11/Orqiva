@@ -3,25 +3,10 @@ import { decryptCredentials } from "../utils/crypto.js";
 import nodemailer from "nodemailer";
 import { getValueByPath, resolveConfigTemplates } from "./templateResolver.js";
 import { runAiPrompt } from "./aiClient.js";
+import { safeFetch } from "../utils/ssrfGuard.js";
 
 const MAX_SYNC_DELAY_MS = 15000;
 const HTTP_TIMEOUT_MS = 10000;
-
-function isBlockedHost(urlString) {
-    try {
-        const parsed = new URL(urlString);
-        const host = parsed.hostname.toLowerCase();
-        return (
-            host === "localhost" ||
-            host === "127.0.0.1" ||
-            host === "::1" ||
-            host === "0.0.0.0" ||
-            host.startsWith("169.254.")
-        );
-    } catch {
-        return true;
-    }
-}
 
 function evaluateCondition(field, operator, expectedRaw, context) {
     let actual = getValueByPath(context, field);
@@ -171,15 +156,15 @@ async function sendIntegrationWebhook(provider, payload, context) {
     const creds = decryptCredentials(storedCreds);
     const webhookUrl = (creds.webhook_url || "").trim();
 
-    if (!webhookUrl || isBlockedHost(webhookUrl)) {
-        throw new Error(`Invalid ${provider} webhook URL in workspace integration.`);
+    if (!webhookUrl) {
+        throw new Error(`Missing ${provider} webhook URL in workspace integration.`);
     }
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), HTTP_TIMEOUT_MS);
 
     try {
-        const response = await fetch(webhookUrl, {
+        const response = await safeFetch(webhookUrl, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
@@ -312,8 +297,8 @@ export async function executeNode(node, context) {
             const method = (config.method || "GET").toUpperCase();
             const url = (config.url || "").trim();
 
-            if (!url || isBlockedHost(url)) {
-                throw new Error("HTTP Request URL is invalid or targets a blocked local host.");
+            if (!url) {
+                throw new Error("HTTP Request URL is required.");
             }
 
             let parsedHeaders = {};
@@ -344,7 +329,7 @@ export async function executeNode(node, context) {
             const timer = setTimeout(() => controller.abort(), HTTP_TIMEOUT_MS);
 
             try {
-                const response = await fetch(url, {
+                const response = await safeFetch(url, {
                     ...fetchOptions,
                     signal: controller.signal
                 });

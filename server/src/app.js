@@ -1,7 +1,6 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-// Replace: import rateLimit from "express-rate-limit";
 import { rateLimit } from "express-rate-limit";
 
 import healthRoutes from "./routes/health.routes.js";
@@ -19,13 +18,27 @@ const app = express();
 app.disable("x-powered-by");
 app.use(helmet());
 
-app.use(cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
-    methods: ["GET", "POST", "PATCH", "PUT", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"]
-}));
+app.use(
+    cors({
+        origin: process.env.CLIENT_URL || "http://localhost:5173",
+        methods: ["GET", "POST", "PATCH", "PUT", "DELETE"],
+        allowedHeaders: [
+            "Content-Type",
+            "Authorization",
+            "X-Orqiva-Signature",
+            "X-Orqiva-Timestamp"
+        ]
+    })
+);
 
-app.use(express.json({ limit: "100kb" }));
+app.use(
+    express.json({
+        limit: "100kb",
+        verify: (req, _res, buf) => {
+            req.rawBody = buf.toString("utf8");
+        }
+    })
+);
 
 const isTestEnv = process.env.NODE_ENV === "test";
 

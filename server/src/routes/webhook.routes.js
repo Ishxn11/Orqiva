@@ -3,6 +3,10 @@ import pool from "../config/db.js";
 import { isValidBigIntId } from "../utils/validators.js";
 import { createQueuedRun } from "../engine/workflowEngine.js";
 import { enqueueWorkflowRun } from "../queues/workflow.queue.js";
+import {
+    checkWebhookReplay,
+    verifyWebhookSignature
+} from "../utils/webhookSecurity.js";
 
 const router = Router();
 
@@ -61,12 +65,42 @@ async function handleWebhook(req, res) {
             });
         }
 
+        // Enforce HMAC-SHA256 signature + replay protection when a signing secret is configured
+        const signingSecret = (triggerNode.node_config?.config?.secret || "").trim();
+        if (signingSecret) {
+            const timestamp = req.headers["x-orqiva-timestamp"];
+            const signature = req.headers["x-orqiva-signature"];
+            const rawBody =
+                typeof req.rawBody === "string"
+                    ? req.rawBody
+                    : JSON.stringify(req.body || {});
+
+            const verification = verifyWebhookSignature({
+                secret: signingSecret,
+                timestamp,
+                signature,
+                rawBody
+            });
+
+            if (!verification.ok) {
+                return res.status(401).json({ message: verification.error });
+            }
+
+            const { replayed } = await checkWebhookReplay(workflowId, signature);
+            if (replayed) {
+                return res.status(409).json({
+                    message: "Duplicate webhook delivery rejected (replay protection)."
+                });
+            }
+        }
+
         const triggerPayload = {
             ...(req.body && typeof req.body === "object" ? req.body : {}),
             _webhook: {
                 method: req.method,
                 path: req.originalUrl,
-                query: req.query
+                query: req.query,
+                verifiedSignature: Boolean(signingSecret)
             }
         };
 
