@@ -4,16 +4,17 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: orqiva_db
-      POSTGRES_USER: orqiva_user
-      POSTGRES_PASSWORD: orqiva_dev_password
+      POSTGRES_USER: orqiva_app
+      POSTGRES_PASSWORD: Ishtele@13490
     ports:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
       - ./database/migrations/001_add_workflow_status.sql:/docker-entrypoint-initdb.d/02_add_workflow_status.sql:ro
+      - ./database/migrations/002_add_audit_logs.sql:/docker-entrypoint-initdb.d/03_add_audit_logs.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U orqiva_user -d orqiva_db"]
+      test: ["CMD-SHELL", "pg_isready -U orqiva_app -d orqiva_db"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -49,9 +50,9 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: orqiva_db
-      DB_USER: orqiva_user
-      DB_PASSWORD: orqiva_dev_password
-      DATABASE_URL: postgres://orqiva_user:orqiva_dev_password@postgres:5432/orqiva_db
+      DB_USER: orqiva_app
+      DB_PASSWORD: Ishtele@13490
+      DATABASE_URL: postgres://orqiva_app:Ishtele@13490@postgres:5432/orqiva_db
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_URL: redis://redis:6379
@@ -77,9 +78,9 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: orqiva_db
-      DB_USER: orqiva_user
-      DB_PASSWORD: orqiva_dev_password
-      DATABASE_URL: postgres://orqiva_user:orqiva_dev_password@postgres:5432/orqiva_db
+      DB_USER: orqiva_app
+      DB_PASSWORD: Ishtele@13490
+      DATABASE_URL: postgres://orqiva_app:Ishtele@13490@postgres:5432/orqiva_db
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_URL: redis://redis:6379

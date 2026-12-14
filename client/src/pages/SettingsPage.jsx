@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, KeyRound, Save, Trash2, User } from "lucide-react";
+import {
+    AlertTriangle,
+    KeyRound,
+    RefreshCw,
+    Save,
+    Shield,
+    Trash2,
+    User
+} from "lucide-react";
 import {
     changePassword,
     deleteWorkspace,
@@ -8,8 +16,26 @@ import {
     updateProfile
 } from "../services/api";
 
+const RAW_API_URL = (
+    import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/+$/, "");
+const API_BASE_URL = RAW_API_URL.endsWith("/api")
+    ? RAW_API_URL
+    : `${RAW_API_URL}/api`;
+
 const INPUT_CLASS =
     "mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none";
+
+function formatAuditTime(iso) {
+    if (!iso) return "—";
+    return new Date(iso).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+    });
+}
 
 function SettingsPage({ user, onUserUpdated }) {
     const [name, setName] = useState(user?.name || "");
@@ -24,6 +50,9 @@ function SettingsPage({ user, onUserUpdated }) {
     const [selectedWorkspaceId, setSelectedWorkspaceId] = useState("");
     const [workspaceNameInput, setWorkspaceNameInput] = useState("");
     const [savingWorkspace, setSavingWorkspace] = useState(false);
+
+    const [auditLogs, setAuditLogs] = useState([]);
+    const [loadingAudit, setLoadingAudit] = useState(false);
 
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
@@ -56,6 +85,40 @@ function SettingsPage({ user, onUserUpdated }) {
     const canRename =
         selectedWorkspace?.role === "owner" || selectedWorkspace?.role === "admin";
     const canDelete = selectedWorkspace?.role === "owner";
+
+    const loadAuditLogs = useCallback(async () => {
+        if (!selectedWorkspaceId || !canRename) {
+            setAuditLogs([]);
+            return;
+        }
+
+        const token = localStorage.getItem("orqiva_token");
+        if (!token) return;
+
+        setLoadingAudit(true);
+        try {
+            const res = await fetch(
+                `${API_BASE_URL}/audit-logs?workspaceId=${encodeURIComponent(
+                    selectedWorkspaceId
+                )}&limit=30`,
+                {
+                    headers: { Authorization: `Bearer ${token}` }
+                }
+            );
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+                setAuditLogs(data.logs || []);
+            }
+        } catch {
+            setAuditLogs([]);
+        } finally {
+            setLoadingAudit(false);
+        }
+    }, [selectedWorkspaceId, canRename]);
+
+    useEffect(() => {
+        loadAuditLogs();
+    }, [loadAuditLogs]);
 
     async function handleProfileSubmit(e) {
         e.preventDefault();
@@ -142,7 +205,7 @@ function SettingsPage({ user, onUserUpdated }) {
                 <p className="text-sm text-zinc-500">ACCOUNT / SETTINGS</p>
                 <h2 className="mt-2 text-3xl font-bold">Settings</h2>
                 <p className="mt-2 text-zinc-400">
-                    Manage your profile, password security, and workspace configuration.
+                    Manage your profile, password security, workspace configuration, and audit logs.
                 </p>
             </header>
 
@@ -348,6 +411,72 @@ function SettingsPage({ user, onUserUpdated }) {
                         </div>
                     )}
                 </section>
+
+                {/* 4. Security Audit Log (Owners & Admins only) */}
+                {canRename && selectedWorkspaceId && (
+                    <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                                <Shield className="h-4 w-4 text-emerald-400" />
+                                <h3 className="text-base font-semibold">
+                                    Security Audit Log
+                                </h3>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={loadAuditLogs}
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800"
+                            >
+                                <RefreshCw className="h-3.5 w-3.5" />
+                                Refresh
+                            </button>
+                        </div>
+
+                        {loadingAudit ? (
+                            <p className="mt-4 text-xs text-zinc-400">
+                                Loading audit events...
+                            </p>
+                        ) : auditLogs.length === 0 ? (
+                            <p className="mt-4 text-xs text-zinc-500">
+                                No security events recorded for this workspace yet. Connect or test an integration to see entries appear here.
+                            </p>
+                        ) : (
+                            <div className="mt-4 space-y-2">
+                                {auditLogs.map((entry) => (
+                                    <div
+                                        key={entry.audit_id}
+                                        className="flex flex-col justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 p-3 sm:flex-row sm:items-center"
+                                    >
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="rounded border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 font-mono text-[11px] text-blue-300">
+                                                    {entry.action}
+                                                </span>
+                                                <span className="text-xs text-zinc-300">
+                                                    {entry.actor_name || entry.actor_email || "System"}
+                                                </span>
+                                                {entry.metadata?.provider && (
+                                                    <span className="text-[11px] uppercase text-zinc-500">
+                                                        · {entry.metadata.provider}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <p className="mt-1 text-[11px] text-zinc-500">
+                                                {entry.resource_type} #{entry.resource_id || "—"}
+                                                {entry.ip_address ? ` · IP ${entry.ip_address}` : ""}
+                                            </p>
+                                        </div>
+
+                                        <span className="shrink-0 text-[11px] text-zinc-500">
+                                            {formatAuditTime(entry.created_at)}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </section>
+                )}
             </div>
         </div>
     );

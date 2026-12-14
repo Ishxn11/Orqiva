@@ -7,6 +7,7 @@ import {
     maskCredentials
 } from "../utils/crypto.js";
 import { testAiConnection } from "../engine/aiClient.js";
+import { logAuditEvent } from "../utils/auditLogger.js";
 
 const SUPPORTED_PROVIDERS = [
     "smtp",
@@ -197,9 +198,21 @@ export async function createIntegration(req, res) {
             [String(workspace_id), provider, JSON.stringify(encryptedCreds)]
         );
 
+        const created = result.rows[0];
+
+        await logAuditEvent({
+            workspaceId: created.workspace_id,
+            actorUserId: req.user.user_id,
+            action: "integration.created",
+            resourceType: "integration",
+            resourceId: created.integration_id,
+            req,
+            metadata: { provider }
+        });
+
         return res.status(201).json({
             message: "Integration connected successfully.",
-            integration: formatIntegrationResponse(result.rows[0])
+            integration: formatIntegrationResponse(created)
         });
     } catch (error) {
         console.error("Error in createIntegration:", error);
@@ -246,9 +259,21 @@ export async function updateIntegration(req, res) {
             [JSON.stringify(encryptedCreds), auth.integration.integration_id]
         );
 
+        const updated = result.rows[0];
+
+        await logAuditEvent({
+            workspaceId: updated.workspace_id,
+            actorUserId: req.user.user_id,
+            action: "integration.updated",
+            resourceType: "integration",
+            resourceId: updated.integration_id,
+            req,
+            metadata: { provider }
+        });
+
         return res.status(200).json({
             message: "Integration updated successfully.",
-            integration: formatIntegrationResponse(result.rows[0])
+            integration: formatIntegrationResponse(updated)
         });
     } catch (error) {
         console.error("Error in updateIntegration:", error);
@@ -275,6 +300,16 @@ export async function deleteIntegration(req, res) {
             [auth.integration.integration_id]
         );
 
+        await logAuditEvent({
+            workspaceId: auth.integration.workspace_id,
+            actorUserId: req.user.user_id,
+            action: "integration.deleted",
+            resourceType: "integration",
+            resourceId: auth.integration.integration_id,
+            req,
+            metadata: { provider: auth.integration.provider }
+        });
+
         return res.status(200).json({
             message: "Integration disconnected and deleted."
         });
@@ -298,7 +333,7 @@ export async function testIntegration(req, res) {
             return res.status(auth.errorStatus).json({ message: auth.errorMessage });
         }
 
-        const { provider, integration_id } = auth.integration;
+        const { provider, integration_id, workspace_id } = auth.integration;
         const creds = decryptCredentials(auth.integration.credentials || {});
 
         let ok = false;
@@ -345,6 +380,16 @@ export async function testIntegration(req, res) {
             `UPDATE integrations SET connection_status = $1 WHERE integration_id = $2`,
             [newStatus, integration_id]
         );
+
+        await logAuditEvent({
+            workspaceId: workspace_id,
+            actorUserId: req.user.user_id,
+            action: "integration.tested",
+            resourceType: "integration",
+            resourceId: integration_id,
+            req,
+            metadata: { provider, ok }
+        });
 
         return res.status(ok ? 200 : 400).json({
             ok,

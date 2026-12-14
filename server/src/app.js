@@ -11,6 +11,7 @@ import workflowRoutes from "./routes/workflow.routes.js";
 import runRoutes from "./routes/run.routes.js";
 import webhookRoutes from "./routes/webhook.routes.js";
 import integrationRoutes from "./routes/integration.routes.js";
+import auditRoutes from "./routes/audit.routes.js";
 import { requireAuth } from "./middleware/auth.middleware.js";
 
 const app = express();
@@ -76,6 +77,7 @@ app.use("/api/workflows", workflowRoutes);
 app.use("/api/runs", runRoutes);
 app.use("/api/webhooks", webhookLimiter, webhookRoutes);
 app.use("/api/integrations", integrationRoutes);
+app.use("/api/audit-logs", auditRoutes);
 
 app.use((req, res) => {
     res.status(404).json({
