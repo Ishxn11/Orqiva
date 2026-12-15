@@ -13,11 +13,17 @@ import webhookRoutes from "./routes/webhook.routes.js";
 import integrationRoutes from "./routes/integration.routes.js";
 import auditRoutes from "./routes/audit.routes.js";
 import { requireAuth } from "./middleware/auth.middleware.js";
+import { httpMetricsMiddleware, metricsHandler } from "./config/metrics.js";
+import {
+    bullBoardAuthMiddleware,
+    createBullBoardRouter
+} from "./config/bullBoard.js";
 
 const app = express();
 
 app.disable("x-powered-by");
 app.use(helmet());
+app.use(httpMetricsMiddleware);
 
 app.use(
     cors({
@@ -76,6 +82,21 @@ app.get("/", (req, res) => {
         message: "Welcome to Orqiva API"
     });
 });
+
+// Prometheus metrics endpoint (optionally guarded by METRICS_TOKEN in prod)
+app.get("/metrics", (req, res, next) => {
+    const token = process.env.METRICS_TOKEN;
+    if (token && req.headers.authorization !== `Bearer ${token}`) {
+        return res.status(401).send("Unauthorized");
+    }
+    return metricsHandler(req, res, next);
+});
+
+// Bull Board queue inspector UI
+const bullBoardRouter = createBullBoardRouter();
+if (bullBoardRouter) {
+    app.use("/admin/queues", bullBoardAuthMiddleware, bullBoardRouter);
+}
 
 app.use("/api", apiLimiter);
 app.use("/api/health", healthRoutes);
