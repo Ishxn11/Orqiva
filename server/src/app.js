@@ -44,6 +44,15 @@ app.use(
 
 const isTestEnv = process.env.NODE_ENV === "test";
 
+const apiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 300,
+    skip: (req) => isTestEnv || req.path === "/runs/stream",
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many API requests. Please slow down." }
+});
+
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 30,
@@ -68,9 +77,12 @@ app.get("/", (req, res) => {
     });
 });
 
+app.use("/api", apiLimiter);
 app.use("/api/health", healthRoutes);
 app.use("/api/auth/login", authLimiter);
 app.use("/api/auth/register", authLimiter);
+app.use("/api/auth/refresh", authLimiter);
+app.use("/api/auth/password", authLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", requireAuth, dashboardRoutes);
 app.use("/api/workspaces", workspaceRoutes);

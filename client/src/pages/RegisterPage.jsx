@@ -1,16 +1,27 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { registerUser, saveToken } from "../services/authService";
+import PasswordInput from "../components/PasswordInput";
 
 function RegisterPage({ onAuthSuccess, onSwitchToLogin }) {
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [acceptedTerms, setAcceptedTerms] = useState(false);
     const [error, setError] = useState("");
     const [submitting, setSubmitting] = useState(false);
 
     async function handleSubmit(e) {
         e.preventDefault();
         setError("");
+
+        if (!acceptedTerms) {
+            setError(
+                "Please confirm your age and accept the Terms of Service and Privacy Policy."
+            );
+            return;
+        }
+
         setSubmitting(true);
 
         try {
@@ -49,6 +60,8 @@ function RegisterPage({ onAuthSuccess, onSwitchToLogin }) {
                             type="text"
                             required
                             minLength={2}
+                            maxLength={100}
+                            autoComplete="name"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="Aarav Sharma"
@@ -63,6 +76,8 @@ function RegisterPage({ onAuthSuccess, onSwitchToLogin }) {
                         <input
                             type="email"
                             required
+                            maxLength={150}
+                            autoComplete="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="you@orqiva.dev"
@@ -74,20 +89,50 @@ function RegisterPage({ onAuthSuccess, onSwitchToLogin }) {
                         <label className="block text-sm text-zinc-300">
                             Password
                         </label>
-                        <input
-                            type="password"
-                            required
-                            minLength={8}
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="At least 8 characters"
-                            className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none"
-                        />
+                        <div className="mt-1.5">
+                            <PasswordInput
+                                required
+                                minLength={8}
+                                maxLength={72}
+                                autoComplete="new-password"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                placeholder="At least 8 characters"
+                                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none"
+                            />
+                        </div>
                     </div>
+
+                    <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-xs text-zinc-400">
+                        <input
+                            type="checkbox"
+                            required
+                            checked={acceptedTerms}
+                            onChange={(e) => setAcceptedTerms(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-zinc-700 bg-zinc-950 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span>
+                            I confirm I am at least 18 years old (or the legal age of consent in my jurisdiction) and agree to Orqiva's{" "}
+                            <Link
+                                to="/terms"
+                                className="text-blue-400 hover:underline"
+                            >
+                                Terms of Service
+                            </Link>{" "}
+                            and{" "}
+                            <Link
+                                to="/privacy"
+                                className="text-blue-400 hover:underline"
+                            >
+                                Privacy Policy
+                            </Link>
+                            .
+                        </span>
+                    </label>
 
                     <button
                         type="submit"
-                        disabled={submitting}
+                        disabled={submitting || !acceptedTerms}
                         className="w-full cursor-pointer rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {submitting ? "Creating account..." : "Create Account"}

@@ -20,6 +20,7 @@ import WorkflowEditorPage from "./pages/WorkflowEditorPage";
 import ExecutionsPage from "./pages/ExecutionsPage";
 import IntegrationsPage from "./pages/IntegrationsPage";
 import SettingsPage from "./pages/SettingsPage";
+import { PrivacyPolicyPage, TermsOfServicePage } from "./pages/LegalPages";
 
 function DashboardView({ stats, loading, error }) {
     const cards = stats ? [
@@ -168,6 +169,14 @@ function App() {
         loadDashboard();
     }, [user, location.pathname]);
 
+    // Public legal routes (accessible both signed-out and signed-in)
+    if (location.pathname === "/terms") {
+        return <TermsOfServicePage />;
+    }
+    if (location.pathname === "/privacy") {
+        return <PrivacyPolicyPage />;
+    }
+
     if (authChecking) {
         return (
             <div className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-400">
@@ -202,16 +211,16 @@ function App() {
                 <Route path="/workflows/:id/edit" element={<WorkflowEditorPage />} />
             </Routes>
         );
-    }   
+    }
 
-   const navItems = [
-    { label: "Dashboard", path: "/" },
-    { label: "Workspaces", path: "/workspaces" },
-    { label: "Workflows", path: "/workflows" },
-    { label: "Executions", path: "/executions" },
-    { label: "Integrations", path: "/integrations" },
-    { label: "Settings", path: "/settings" }
-];
+    const navItems = [
+        { label: "Dashboard", path: "/" },
+        { label: "Workspaces", path: "/workspaces" },
+        { label: "Workflows", path: "/workflows" },
+        { label: "Executions", path: "/executions" },
+        { label: "Integrations", path: "/integrations" },
+        { label: "Settings", path: "/settings" }
+    ];
 
     return (
         <div className="min-h-screen bg-zinc-950 text-white">

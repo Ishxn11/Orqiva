@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { loginUser, saveToken } from "../services/authService";
+import PasswordInput from "../components/PasswordInput";
 
 function LoginPage({ onAuthSuccess, onSwitchToRegister }) {
     const [email, setEmail] = useState("");
@@ -47,6 +49,7 @@ function LoginPage({ onAuthSuccess, onSwitchToRegister }) {
                         <input
                             type="email"
                             required
+                            autoComplete="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="you@orqiva.dev"
@@ -58,14 +61,16 @@ function LoginPage({ onAuthSuccess, onSwitchToRegister }) {
                         <label className="block text-sm text-zinc-300">
                             Password
                         </label>
-                        <input
-                            type="password"
-                            required
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="••••••••"
-                            className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none"
-                        />
+                        <div className="mt-1.5">
+                            <PasswordInput
+                                required
+                                autoComplete="current-password"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                placeholder="••••••••"
+                                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none"
+                            />
+                        </div>
                     </div>
 
                     <button
@@ -86,6 +91,18 @@ function LoginPage({ onAuthSuccess, onSwitchToRegister }) {
                     >
                         Create one
                     </button>
+                </p>
+
+                <p className="mt-5 border-t border-zinc-800 pt-4 text-center text-xs text-zinc-500">
+                    By signing in, you agree to Orqiva's{" "}
+                    <Link to="/terms" className="text-zinc-400 hover:text-zinc-200 hover:underline">
+                        Terms of Service
+                    </Link>{" "}
+                    and{" "}
+                    <Link to="/privacy" className="text-zinc-400 hover:text-zinc-200 hover:underline">
+                        Privacy Policy
+                    </Link>
+                    .
                 </p>
             </div>
         </div>

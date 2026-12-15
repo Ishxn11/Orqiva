@@ -3,6 +3,11 @@ import pool from "../config/db.js";
 import { generateToken } from "../utils/jwt.js";
 import { logAuditEvent } from "../utils/auditLogger.js";
 import {
+    checkAccountLockout,
+    clearLoginFailures,
+    recordFailedLogin
+} from "../utils/loginLockout.js";
+import {
     clearRefreshCookie,
     issueRefreshToken,
     readRefreshCookie,
@@ -100,6 +105,15 @@ export async function loginUser(req, res) {
 
         const normalizedEmail = email.trim().toLowerCase();
 
+        // Per-account brute-force lockout check
+        const lockout = await checkAccountLockout(normalizedEmail);
+        if (lockout.locked) {
+            const minutes = Math.max(1, Math.ceil(lockout.retryAfterSeconds / 60));
+            return res.status(429).json({
+                message: `Too many failed login attempts. Try again in ${minutes} minute(s).`
+            });
+        }
+
         const query = `
             SELECT user_id, name, email, password_hash, created_at
             FROM users
@@ -114,6 +128,7 @@ export async function loginUser(req, res) {
         const isPasswordValid = await bcrypt.compare(password, hashToCompare);
 
         if (!user || !isPasswordValid) {
+            await recordFailedLogin(normalizedEmail);
             await logAuditEvent({
                 actorUserId: user?.user_id || null,
                 action: "auth.login_failed",
@@ -126,6 +141,8 @@ export async function loginUser(req, res) {
                 message: "Invalid email or password."
             });
         }
+
+        await clearLoginFailures(normalizedEmail);
 
         const token = generateToken(user);
         const refresh = await issueRefreshToken({ userId: user.user_id, req });

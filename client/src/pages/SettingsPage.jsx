@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
     AlertTriangle,
     KeyRound,
@@ -16,6 +17,7 @@ import {
     renameWorkspace,
     updateProfile
 } from "../services/api";
+import PasswordInput from "../components/PasswordInput";
 
 const RAW_API_URL = (
     import.meta.env.VITE_API_URL || "http://localhost:5000"
@@ -26,6 +28,9 @@ const API_BASE_URL = RAW_API_URL.endsWith("/api")
 
 const INPUT_CLASS =
     "mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none";
+
+const PASSWORD_INPUT_CLASS =
+    "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none";
 
 function formatAuditTime(iso) {
     if (!iso) return "—";
@@ -311,13 +316,15 @@ function SettingsPage({ user, onUserUpdated }) {
                             <label className="block text-xs text-zinc-400">
                                 Current Password
                             </label>
-                            <input
-                                type="password"
-                                required
-                                value={currentPassword}
-                                onChange={(e) => setCurrentPassword(e.target.value)}
-                                className={INPUT_CLASS}
-                            />
+                            <div className="mt-1.5">
+                                <PasswordInput
+                                    required
+                                    autoComplete="current-password"
+                                    value={currentPassword}
+                                    onChange={(e) => setCurrentPassword(e.target.value)}
+                                    className={PASSWORD_INPUT_CLASS}
+                                />
+                            </div>
                         </div>
 
                         <div className="grid gap-4 sm:grid-cols-2">
@@ -325,28 +332,34 @@ function SettingsPage({ user, onUserUpdated }) {
                                 <label className="block text-xs text-zinc-400">
                                     New Password
                                 </label>
-                                <input
-                                    type="password"
-                                    required
-                                    minLength={8}
-                                    value={newPassword}
-                                    onChange={(e) => setNewPassword(e.target.value)}
-                                    className={INPUT_CLASS}
-                                />
+                                <div className="mt-1.5">
+                                    <PasswordInput
+                                        required
+                                        minLength={8}
+                                        maxLength={72}
+                                        autoComplete="new-password"
+                                        value={newPassword}
+                                        onChange={(e) => setNewPassword(e.target.value)}
+                                        className={PASSWORD_INPUT_CLASS}
+                                    />
+                                </div>
                             </div>
 
                             <div>
                                 <label className="block text-xs text-zinc-400">
                                     Confirm New Password
                                 </label>
-                                <input
-                                    type="password"
-                                    required
-                                    minLength={8}
-                                    value={confirmPassword}
-                                    onChange={(e) => setConfirmPassword(e.target.value)}
-                                    className={INPUT_CLASS}
-                                />
+                                <div className="mt-1.5">
+                                    <PasswordInput
+                                        required
+                                        minLength={8}
+                                        maxLength={72}
+                                        autoComplete="new-password"
+                                        value={confirmPassword}
+                                        onChange={(e) => setConfirmPassword(e.target.value)}
+                                        className={PASSWORD_INPUT_CLASS}
+                                    />
+                                </div>
                             </div>
                         </div>
 
@@ -539,6 +552,17 @@ function SettingsPage({ user, onUserUpdated }) {
                         )}
                     </section>
                 )}
+
+                {/* Legal Footer */}
+                <footer className="flex items-center gap-4 pt-2 text-xs text-zinc-500">
+                    <Link to="/terms" className="hover:text-zinc-300 hover:underline">
+                        Terms of Service
+                    </Link>
+                    <span>·</span>
+                    <Link to="/privacy" className="hover:text-zinc-300 hover:underline">
+                        Privacy Policy
+                    </Link>
+                </footer>
             </div>
         </div>
     );
