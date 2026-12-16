@@ -1,0 +1,99 @@
+name: Security Scans (SAST, Trivy & ZAP)
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: "0 3 * * 1" # Every Monday at 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep-sast:
+    name: Semgrep SAST (JS / React / Node)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep scan
+        run: |
+          semgrep scan \
+            --config p/javascript \
+            --config p/react \
+            --config p/nodejs \
+            --config p/owasp-top-ten \
+            --config p/dockerfile \
+            --metrics=off \
+            --error \
+            client server
+
+  trivy-scan:
+    name: Trivy (Dependencies, Secrets & Config)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Trivy filesystem & misconfig scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          scanners: "vuln,secret,misconfig"
+          severity: "HIGH,CRITICAL"
+          ignore-unfixed: true
+          format: "table"
+          exit-code: "0"
+          output: "trivy-report.txt"
+
+      - name: Print Trivy summary
+        run: cat trivy-report.txt
+
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report
+          path: trivy-report.txt
+
+  zap-dast:
+    name: OWASP ZAP Baseline DAST
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Start Orqiva stack with Docker Compose
+        env:
+          JWT_SECRET: "ci_test_jwt_secret_minimum_32_characters_long_123456"
+          ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        run: |
+          docker compose up -d --build
+          echo "Waiting for Orqiva frontend on http://localhost:8080..."
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080 > /dev/null; then
+              echo "Orqiva is up!"
+              break
+            fi
+            sleep 3
+          done
+
+      - name: Run ZAP Baseline Scan
+        uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: "http://localhost:8080"
+          rules_file_name: ".zap/rules.tsv"
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: "zap-baseline-report"
+
+      - name: Tear down Orqiva stack
+        if: always()
+        run: docker compose down -v

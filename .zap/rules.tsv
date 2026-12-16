@@ -1,0 +1,3 @@
+10011	IGNORE	(Cookie Without Secure Flag - local HTTP scan only; HTTPS enforced in production)
+10035	IGNORE	(Strict-Transport-Security Header Not Set - local HTTP scan only; HTTPS enforced in production)
+10015	WARN	(Re-examine Cache-control Directives)

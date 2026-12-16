@@ -14,7 +14,7 @@ const CONDITION_OPERATORS = [
 const INPUT_CLASS =
     "mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none";
 
-const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
+const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:5000").replace(/\/+$/, "");
 
 function NodeConfigPanel({ workflowId, selectedNode, onSaveConfig, onDeleteNode }) {
     const [nodeName, setNodeName] = useState("");
