@@ -47,10 +47,12 @@ export function decryptValue(payload) {
 
     const key = getEncryptionKey();
     const decipher = crypto.createDecipheriv(
-        ALGORITHM,
-        key,
-        Buffer.from(payload.iv, "hex")
-    );
+    ALGORITHM,
+    key,
+    Buffer.from(payload.iv, "hex"),
+    { authTagLength: 16 }
+);
+
     decipher.setAuthTag(Buffer.from(payload.authTag, "hex"));
 
     let decrypted = decipher.update(payload.ciphertext, "hex", "utf8");
