@@ -1,111 +1,136 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { loginUser, saveToken } from "../services/authService";
+import AuthShell from "../components/AuthShell";
 import PasswordInput from "../components/PasswordInput";
+import { loginUser, saveToken } from "../services/authService";
 
 function LoginPage({ onAuthSuccess, onSwitchToRegister }) {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
+    const [shaking, setShaking] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+
+    useEffect(() => {
+        if (!shaking) return;
+        const timer = setTimeout(() => setShaking(false), 350);
+        return () => clearTimeout(timer);
+    }, [shaking]);
 
     async function handleSubmit(e) {
         e.preventDefault();
         setError("");
+        setShaking(false);
         setSubmitting(true);
 
         try {
             const data = await loginUser({ email, password });
             saveToken(data.token);
-            onAuthSuccess(data.user);
+            onAuthSuccess(data.user, { isNewUser: false });
+
         } catch (err) {
             setError(err.message);
+            setShaking(true);
         } finally {
             setSubmitting(false);
         }
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-white">
-            <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-8">
-                <h1 className="text-2xl font-bold tracking-tight">
-                    Orq<span className="text-blue-400">iva</span>
-                </h1>
-                <p className="mt-2 text-sm text-zinc-400">
-                    Sign in to manage your workflow automations.
-                </p>
+        <AuthShell>
+            <div>
+                <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">
+    Sign in to Orq<span className="text-blue-600 dark:text-blue-400">iva</span>
+</h1>
 
-                {error && (
-                    <div className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
-                        {error}
-                    </div>
-                )}
-
-                <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-                    <div>
-                        <label className="block text-sm text-zinc-300">
-                            Email
-                        </label>
-                        <input
-                            type="email"
-                            required
-                            autoComplete="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            placeholder="you@orqiva.dev"
-                            className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm text-zinc-300">
-                            Password
-                        </label>
-                        <div className="mt-1.5">
-                            <PasswordInput
-                                required
-                                autoComplete="current-password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                placeholder="••••••••"
-                                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none"
-                            />
-                        </div>
-                    </div>
-
-                    <button
-                        type="submit"
-                        disabled={submitting}
-                        className="w-full cursor-pointer rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        {submitting ? "Signing in..." : "Sign In"}
-                    </button>
-                </form>
-
-                <p className="mt-6 text-center text-sm text-zinc-400">
-                    Don't have an account?{" "}
-                    <button
-                        type="button"
-                        onClick={onSwitchToRegister}
-                        className="cursor-pointer font-medium text-blue-400 hover:underline"
-                    >
-                        Create one
-                    </button>
-                </p>
-
-                <p className="mt-5 border-t border-zinc-800 pt-4 text-center text-xs text-zinc-500">
-                    By signing in, you agree to Orqiva's{" "}
-                    <Link to="/terms" className="text-zinc-400 hover:text-zinc-200 hover:underline">
-                        Terms of Service
-                    </Link>{" "}
-                    and{" "}
-                    <Link to="/privacy" className="text-zinc-400 hover:text-zinc-200 hover:underline">
-                        Privacy Policy
-                    </Link>
-                    .
+                <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
+                    Enter your credentials to access your workspace.
                 </p>
             </div>
-        </div>
+
+            {error && (
+                <div className="mt-5 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-600 dark:text-red-400">
+                    {error}
+                </div>
+            )}
+
+            <form
+                onSubmit={handleSubmit}
+                className={`mt-6 space-y-4 ${shaking ? "animate-shake" : ""}`}
+            >
+                <div>
+                    <label htmlFor="login-email" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                        Email
+                    </label>
+                    <input
+                        id="login-email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@yourdomain.com"
+                        className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 placeholder-zinc-400 transition focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-50 dark:placeholder-zinc-500 dark:focus:border-zinc-500"
+                    />
+                </div>
+
+                <div>
+                    <label htmlFor="login-password" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                        Password
+                    </label>
+                    <div className="mt-1.5">
+                        <PasswordInput
+                            id="login-password"
+                            required
+                            autoComplete="current-password"
+                            value={password}
+                            onChange={(e) => {
+                                setPassword(e.target.value);
+                                if (error) setError("");
+                            }}
+                            placeholder="••••••••"
+                            className={error ? "border-red-500/60 focus:border-red-500 dark:border-red-500/60 dark:focus:border-red-500" : ""}
+                        />
+                    </div>
+                </div>
+
+                <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full cursor-pointer rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                >
+                    {submitting ? "Signing in..." : "Sign In"}
+                </button>
+            </form>
+
+            <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                Don't have an account?{" "}
+                <button
+                    type="button"
+                    onClick={onSwitchToRegister}
+                    className="cursor-pointer font-semibold text-zinc-950 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
+                >
+                    Create one
+                </button>
+            </p>
+
+            <p className="mt-4 text-center text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                By signing in, you agree to our{" "}
+                <Link
+                    to="/terms"
+                    className="font-semibold text-zinc-900 transition hover:text-blue-600 dark:text-zinc-100 dark:hover:text-blue-400"
+                >
+                    Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link
+                    to="/privacy"
+                    className="font-semibold text-zinc-900 transition hover:text-blue-600 dark:text-zinc-100 dark:hover:text-blue-400"
+                >
+                    Privacy Policy
+                </Link>.
+            </p>
+        </AuthShell>
     );
 }
 

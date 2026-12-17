@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { registerUser, saveToken } from "../services/authService";
+import AuthShell from "../components/AuthShell";
 import PasswordInput from "../components/PasswordInput";
+import { registerUser, saveToken } from "../services/authService";
 
 function RegisterPage({ onAuthSuccess, onSwitchToLogin }) {
     const [name, setName] = useState("");
@@ -13,21 +14,18 @@ function RegisterPage({ onAuthSuccess, onSwitchToLogin }) {
 
     async function handleSubmit(e) {
         e.preventDefault();
-        setError("");
-
         if (!acceptedTerms) {
-            setError(
-                "Please confirm your age and accept the Terms of Service and Privacy Policy."
-            );
+            setError("Please accept the Terms of Service and Privacy Policy.");
             return;
         }
-
+        setError("");
         setSubmitting(true);
 
         try {
             const data = await registerUser({ name, email, password });
             saveToken(data.token);
-            onAuthSuccess(data.user);
+            onAuthSuccess(data.user, { isNewUser: true });
+
         } catch (err) {
             setError(err.message);
         } finally {
@@ -36,121 +34,111 @@ function RegisterPage({ onAuthSuccess, onSwitchToLogin }) {
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-white">
-            <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-8">
-                <h1 className="text-2xl font-bold tracking-tight">
-                    Orq<span className="text-blue-400">iva</span>
+        <AuthShell>
+            <div>
+                <h1 className="text-2xl font-semibold tracking-tight">
+                    Create an account
                 </h1>
-                <p className="mt-2 text-sm text-zinc-400">
-                    Create your account to start automating workflows.
-                </p>
-
-                {error && (
-                    <div className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
-                        {error}
-                    </div>
-                )}
-
-                <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-                    <div>
-                        <label className="block text-sm text-zinc-300">
-                            Full Name
-                        </label>
-                        <input
-                            type="text"
-                            required
-                            minLength={2}
-                            maxLength={100}
-                            autoComplete="name"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            placeholder="Aarav Sharma"
-                            className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm text-zinc-300">
-                            Email
-                        </label>
-                        <input
-                            type="email"
-                            required
-                            maxLength={150}
-                            autoComplete="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            placeholder="you@orqiva.dev"
-                            className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm text-zinc-300">
-                            Password
-                        </label>
-                        <div className="mt-1.5">
-                            <PasswordInput
-                                required
-                                minLength={8}
-                                maxLength={72}
-                                autoComplete="new-password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                placeholder="At least 8 characters"
-                                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:outline-none"
-                            />
-                        </div>
-                    </div>
-
-                    <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-xs text-zinc-400">
-                        <input
-                            type="checkbox"
-                            required
-                            checked={acceptedTerms}
-                            onChange={(e) => setAcceptedTerms(e.target.checked)}
-                            className="mt-0.5 h-4 w-4 rounded border-zinc-700 bg-zinc-950 text-blue-600 focus:ring-blue-500"
-                        />
-                        <span>
-                            I confirm I am at least 18 years old (or the legal age of consent in my jurisdiction) and agree to Orqiva's{" "}
-                            <Link
-                                to="/terms"
-                                className="text-blue-400 hover:underline"
-                            >
-                                Terms of Service
-                            </Link>{" "}
-                            and{" "}
-                            <Link
-                                to="/privacy"
-                                className="text-blue-400 hover:underline"
-                            >
-                                Privacy Policy
-                            </Link>
-                            .
-                        </span>
-                    </label>
-
-                    <button
-                        type="submit"
-                        disabled={submitting || !acceptedTerms}
-                        className="w-full cursor-pointer rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        {submitting ? "Creating account..." : "Create Account"}
-                    </button>
-                </form>
-
-                <p className="mt-6 text-center text-sm text-zinc-400">
-                    Already have an account?{" "}
-                    <button
-                        type="button"
-                        onClick={onSwitchToLogin}
-                        className="cursor-pointer font-medium text-blue-400 hover:underline"
-                    >
-                        Sign in
-                    </button>
+                <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
+                    Start building and monitoring automated workflows.
                 </p>
             </div>
-        </div>
+
+            {error && (
+                <div className="mt-5 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-600 dark:text-red-400">
+                    {error}
+                </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+                <div>
+                    <label htmlFor="reg-name" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                        Full Name
+                    </label>
+                    <input
+                        id="reg-name"
+                        type="text"
+                        required
+                        autoComplete="name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Ishan Tele"
+                        className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 placeholder-zinc-400 transition focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-50 dark:placeholder-zinc-500 dark:focus:border-zinc-500"
+                    />
+                </div>
+
+                <div>
+                    <label htmlFor="reg-email" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                        Email
+                    </label>
+                    <input
+                        id="reg-email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@yourdomain.com"
+                        className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 placeholder-zinc-400 transition focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-50 dark:placeholder-zinc-500 dark:focus:border-zinc-500"
+                    />
+                </div>
+
+                <div>
+                    <label htmlFor="reg-password" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                        Password
+                    </label>
+                    <div className="mt-1.5">
+                        <PasswordInput
+                            id="reg-password"
+                            required
+                            minLength={8}
+                            autoComplete="new-password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="Minimum 8 characters"
+                        />
+                    </div>
+                </div>
+
+                <label className="flex cursor-pointer items-start gap-2.5 text-xs text-zinc-600 dark:text-zinc-400">
+                    <input
+                        type="checkbox"
+                        checked={acceptedTerms}
+                        onChange={(e) => setAcceptedTerms(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-zinc-300 accent-zinc-900 dark:border-zinc-700 dark:accent-white"
+                    />
+                    <span>
+                        I am at least 18 years old and agree to the{" "}
+                        <Link to="/terms" className="font-medium text-zinc-950 underline dark:text-white">
+                            Terms of Service
+                        </Link>{" "}
+                        and{" "}
+                        <Link to="/privacy" className="font-medium text-zinc-950 underline dark:text-white">
+                            Privacy Policy
+                        </Link>.
+                    </span>
+                </label>
+
+                <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full cursor-pointer rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                >
+                    {submitting ? "Creating account..." : "Create Account"}
+                </button>
+            </form>
+
+            <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                Already have an account?{" "}
+                <button
+                    type="button"
+                    onClick={onSwitchToLogin}
+                    className="cursor-pointer font-medium text-zinc-950 underline-offset-4 hover:underline dark:text-white"
+                >
+                    Sign in
+                </button>
+            </p>
+        </AuthShell>
     );
 }
 

@@ -355,3 +355,63 @@ export async function changePassword(req, res) {
         });
     }
 }
+
+export async function deleteAccount(req, res) {
+    const client = await pool.connect();
+    try {
+        const userId = req.user.user_id;
+        const { password } = req.body || {};
+
+        if (!password || typeof password !== "string") {
+            return res.status(400).json({
+                message: "Current password is required to delete your account."
+            });
+        }
+
+        const userResult = await client.query(
+            `SELECT user_id, password_hash FROM users WHERE user_id = $1`,
+            [userId]
+        );
+
+        if (userResult.rows.length === 0) {
+            return res.status(404).json({ message: "User not found." });
+        }
+
+        const isMatch = await bcrypt.compare(
+            password,
+            userResult.rows[0].password_hash
+        );
+
+        if (!isMatch) {
+            return res.status(401).json({
+                message: "Incorrect password. Account deletion cancelled."
+            });
+        }
+
+        await client.query("BEGIN");
+        // Remove owned workspaces first (owner_id FK has no ON DELETE CASCADE)
+        await client.query(`DELETE FROM workspaces WHERE owner_id = $1`, [userId]);
+        await client.query(`DELETE FROM workspace_members WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM users WHERE user_id = $1`, [userId]);
+        await client.query("COMMIT");
+
+        res.clearCookie("orqiva_refresh_token", {
+            httpOnly: true,
+            sameSite: "lax",
+            secure: process.env.NODE_ENV === "production",
+            path: "/api/auth"
+        });
+
+        return res.status(200).json({
+            message: "Account permanently deleted."
+        });
+    } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        console.error("Error in deleteAccount:", error);
+        return res.status(500).json({
+            message: "Internal server error while deleting account."
+        });
+    } finally {
+        client.release();
+    }
+}

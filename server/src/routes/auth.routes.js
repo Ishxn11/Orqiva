@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
     changePassword,
+    deleteAccount,
     getCurrentUser,
     loginUser,
     logoutAllDevices,
@@ -21,5 +22,6 @@ router.post("/logout-all", requireAuth, logoutAllDevices);
 router.get("/me", requireAuth, getCurrentUser);
 router.patch("/profile", requireAuth, updateProfile);
 router.patch("/password", requireAuth, changePassword);
+router.delete("/account", requireAuth, deleteAccount);
 
 export default router;

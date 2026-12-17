@@ -5,8 +5,11 @@ import {
     AlertCircle,
     CheckCircle2,
     Clock,
+    Layers,
     Radio,
-    RefreshCw
+    RefreshCw,
+    Terminal,
+    XCircle
 } from "lucide-react";
 import {
     getRunDetails,
@@ -22,12 +25,27 @@ const API_BASE_URL = RAW_API_URL.endsWith("/api")
     ? RAW_API_URL
     : `${RAW_API_URL}/api`;
 
-const STATUS_BADGES = {
-    completed: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
-    failed: "border-red-500/30 bg-red-500/10 text-red-400",
-    running: "border-blue-500/30 bg-blue-500/10 text-blue-400",
-    queued: "border-amber-500/30 bg-amber-500/10 text-amber-400",
-    cancelled: "border-zinc-700 bg-zinc-800 text-zinc-400"
+const STATUS_STYLES = {
+    completed: {
+        badge: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+        dot: "bg-emerald-500"
+    },
+    failed: {
+        badge: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
+        dot: "bg-red-500"
+    },
+    running: {
+        badge: "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
+        dot: "bg-blue-500 animate-pulse"
+    },
+    queued: {
+        badge: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+        dot: "bg-amber-500"
+    },
+    cancelled: {
+        badge: "border-zinc-300 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400",
+        dot: "bg-zinc-400"
+    }
 };
 
 function readAuthToken() {
@@ -61,6 +79,18 @@ function formatDuration(startedAt, completedAt) {
     const ms = new Date(completedAt).getTime() - new Date(startedAt).getTime();
     if (ms < 1000) return `${Math.max(0, ms)} ms`;
     return `${(ms / 1000).toFixed(2)} s`;
+}
+
+function StatusPill({ status }) {
+    const style = STATUS_STYLES[status] || STATUS_STYLES.queued;
+    return (
+        <span
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${style.badge}`}
+        >
+            <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+            {status}
+        </span>
+    );
 }
 
 function ExecutionsPage() {
@@ -388,40 +418,46 @@ function ExecutionsPage() {
             ? {
                   label: "Live",
                   classes:
-                      "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
-                  dot: "bg-emerald-400 animate-pulse"
+                      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+                  dot: "bg-emerald-500 animate-pulse"
               }
             : {
                   label:
                       streamStatus === "reconnecting"
                           ? "Reconnecting..."
                           : "Connecting...",
-                  classes: "border-amber-500/30 bg-amber-500/10 text-amber-400",
-                  dot: "bg-amber-400"
+                  classes:
+                      "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+                  dot: "bg-amber-500"
               };
 
+    const completedCount = runs.filter((r) => r.status === "completed").length;
+    const failedCount = runs.filter((r) => r.status === "failed").length;
+    const activeCount = runs.filter(
+        (r) => r.status === "running" || r.status === "queued"
+    ).length;
+
     return (
-        <div>
-            <header className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="mx-auto max-w-6xl space-y-6">
+            {/* Header */}
+            <header className="flex flex-col justify-between gap-4 border-b border-zinc-200 pb-6 sm:flex-row sm:items-end dark:border-zinc-800">
                 <div>
-                    <p className="text-sm text-zinc-500">
-                        AUTOMATION / EXECUTIONS
+                    <p className="text-xs font-medium tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+                        Platform / Executions
                     </p>
-                    <h2 className="mt-2 text-3xl font-bold">
+                    <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl dark:text-white">
                         Execution History
-                    </h2>
-                    <p className="mt-2 text-zinc-400">
-                        Inspect workflow runs, trigger payloads, and live node-by-node execution logs.
+                    </h1>
+                    <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+                        Inspect queued jobs, trigger payloads, and live node-by-node execution output.
                     </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                     <span
                         className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium ${streamBadge.classes}`}
                     >
-                        <span
-                            className={`h-2 w-2 rounded-full ${streamBadge.dot}`}
-                        />
+                        <span className={`h-2 w-2 rounded-full ${streamBadge.dot}`} />
                         <Radio className="h-3.5 w-3.5" />
                         {streamBadge.label}
                     </span>
@@ -429,7 +465,7 @@ function ExecutionsPage() {
                     <button
                         type="button"
                         onClick={() => loadRuns()}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                     >
                         <RefreshCw className="h-4 w-4" />
                         Refresh
@@ -438,15 +474,67 @@ function ExecutionsPage() {
             </header>
 
             {error && (
-                <div className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">
-                    {error}
+                <div className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{error}</span>
                 </div>
             )}
 
+            {/* Summary Strip */}
+            <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            Visible Runs
+                        </span>
+                        <Layers className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-white">
+                        {runs.length}
+                    </p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            Completed
+                        </span>
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    </div>
+                    <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-white">
+                        {completedCount}
+                    </p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            Failed
+                        </span>
+                        <XCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
+                    </div>
+                    <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-white">
+                        {failedCount}
+                    </p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            In Progress
+                        </span>
+                        <Activity className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    </div>
+                    <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-white">
+                        {activeCount}
+                    </p>
+                </div>
+            </section>
+
             {/* Filters Bar */}
-            <section className="mb-6 grid gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 md:grid-cols-3">
+            <section className="grid gap-3 rounded-xl border border-zinc-200 bg-white p-4 md:grid-cols-3 dark:border-zinc-800 dark:bg-zinc-900/60">
                 <div>
-                    <label className="mb-1 block text-xs text-zinc-500">
+                    <label className="mb-1.5 block text-xs font-medium text-zinc-500 dark:text-zinc-400">
                         Workspace
                     </label>
                     <select
@@ -455,7 +543,7 @@ function ExecutionsPage() {
                             setSelectedWorkspaceId(e.target.value);
                             setWorkflowFilter("");
                         }}
-                        className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500"
                     >
                         {workspaces.map((ws) => (
                             <option key={ws.workspace_id} value={ws.workspace_id}>
@@ -466,13 +554,13 @@ function ExecutionsPage() {
                 </div>
 
                 <div>
-                    <label className="mb-1 block text-xs text-zinc-500">
+                    <label className="mb-1.5 block text-xs font-medium text-zinc-500 dark:text-zinc-400">
                         Workflow
                     </label>
                     <select
                         value={workflowFilter}
                         onChange={(e) => setWorkflowFilter(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500"
                     >
                         <option value="">All Workflows</option>
                         {workflows.map((wf) => (
@@ -484,13 +572,13 @@ function ExecutionsPage() {
                 </div>
 
                 <div>
-                    <label className="mb-1 block text-xs text-zinc-500">
+                    <label className="mb-1.5 block text-xs font-medium text-zinc-500 dark:text-zinc-400">
                         Status
                     </label>
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500"
                     >
                         <option value="all">All Statuses</option>
                         <option value="completed">Completed</option>
@@ -504,22 +592,38 @@ function ExecutionsPage() {
 
             {/* Runs List & Log Inspector */}
             <div className="grid gap-6 lg:grid-cols-12">
-                <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 lg:col-span-5">
-                    <h3 className="text-sm font-semibold text-white">
-                        Recent Runs ({runs.length})
-                    </h3>
+                {/* Left: Runs Feed */}
+                <section className="rounded-xl border border-zinc-200 bg-white p-5 lg:col-span-5 dark:border-zinc-800 dark:bg-zinc-900/60">
+                    <div className="flex items-center justify-between border-b border-zinc-200 pb-3.5 dark:border-zinc-800">
+                        <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
+                            Recent Runs
+                        </h2>
+                        <span className="rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-xs tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                            {runs.length}
+                        </span>
+                    </div>
 
                     {loadingRuns ? (
-                        <p className="mt-4 text-sm text-zinc-400">Loading runs...</p>
+                        <div className="mt-4 space-y-2.5">
+                            {[1, 2, 3].map((n) => (
+                                <div
+                                    key={n}
+                                    className="h-20 animate-pulse rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
+                                />
+                            ))}
+                        </div>
                     ) : runs.length === 0 ? (
-                        <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-950 p-6 text-center">
-                            <Activity className="mx-auto h-8 w-8 text-zinc-600" />
-                            <p className="mt-3 text-sm text-zinc-400">
-                                No executions yet. Open a workflow and click Run Now.
+                        <div className="mt-6 rounded-xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-800">
+                            <Activity className="mx-auto h-8 w-8 text-zinc-400 dark:text-zinc-600" />
+                            <p className="mt-3 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                                No executions recorded
+                            </p>
+                            <p className="mt-1 text-xs text-zinc-500">
+                                Open any workflow and click Run Now to inspect live logs here.
                             </p>
                         </div>
                     ) : (
-                        <div className="mt-4 space-y-2.5">
+                        <div className="mt-4 max-h-[620px] space-y-2.5 overflow-y-auto pr-1">
                             {runs.map((run) => {
                                 const isSelected =
                                     String(run.run_id) === String(selectedRunId);
@@ -531,29 +635,22 @@ function ExecutionsPage() {
                                         onClick={() => setSelectedRunId(String(run.run_id))}
                                         className={`w-full cursor-pointer rounded-xl border p-3.5 text-left transition ${
                                             isSelected
-                                                ? "border-blue-500 bg-blue-500/10"
-                                                : "border-zinc-800 bg-zinc-950 hover:border-zinc-700"
+                                                ? "border-blue-500/60 bg-blue-500/[0.06] ring-1 ring-blue-500/20 dark:border-blue-500/50 dark:bg-blue-500/10"
+                                                : "border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-zinc-100/70 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
                                         }`}
                                     >
                                         <div className="flex items-center justify-between gap-2">
-                                            <span className="truncate text-sm font-semibold text-white">
+                                            <span className="truncate text-sm font-semibold text-zinc-950 dark:text-white">
                                                 {run.workflow_name}
                                             </span>
-                                            <span
-                                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize ${
-                                                    STATUS_BADGES[run.status] ||
-                                                    STATUS_BADGES.queued
-                                                }`}
-                                            >
-                                                {run.status}
-                                            </span>
+                                            <StatusPill status={run.status} />
                                         </div>
 
-                                        <div className="mt-2 flex items-center justify-between text-xs text-zinc-500">
-                                            <span>
+                                        <div className="mt-2 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                                            <span className="font-mono text-[11px] tabular-nums">
                                                 Run #{run.run_id} · {run.step_count} steps
                                             </span>
-                                            <span>
+                                            <span className="font-mono text-[11px] tabular-nums">
                                                 {formatDuration(
                                                     run.started_at,
                                                     run.completed_at
@@ -561,7 +658,7 @@ function ExecutionsPage() {
                                             </span>
                                         </div>
 
-                                        <p className="mt-1 text-[11px] text-zinc-500">
+                                        <p className="mt-1 text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
                                             {formatDateTime(run.created_at)}
                                         </p>
                                     </button>
@@ -571,56 +668,59 @@ function ExecutionsPage() {
                     )}
                 </section>
 
-                <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 lg:col-span-7">
-                    <h3 className="text-sm font-semibold text-white">
-                        Execution Log Inspector
-                    </h3>
+                {/* Right: Execution Log Inspector */}
+                <section className="rounded-xl border border-zinc-200 bg-white p-5 lg:col-span-7 dark:border-zinc-800 dark:bg-zinc-900/60">
+                    <div className="flex items-center justify-between border-b border-zinc-200 pb-3.5 dark:border-zinc-800">
+                        <div className="flex items-center gap-2">
+                            <Terminal className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+                            <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
+                                Execution Log Inspector
+                            </h2>
+                        </div>
+                        {runDetails?.run && <StatusPill status={runDetails.run.status} />}
+                    </div>
 
                     {loadingLogs ? (
-                        <p className="mt-4 text-sm text-zinc-400">
-                            Loading step logs...
-                        </p>
+                        <div className="mt-4 space-y-3">
+                            <div className="h-28 animate-pulse rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900" />
+                            <div className="h-24 animate-pulse rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900" />
+                        </div>
                     ) : !runDetails?.run ? (
-                        <p className="mt-4 text-sm text-zinc-500">
-                            Select a run on the left to inspect its step-by-step output.
-                        </p>
+                        <div className="mt-6 rounded-xl border border-dashed border-zinc-300 p-10 text-center dark:border-zinc-800">
+                            <Terminal className="mx-auto h-8 w-8 text-zinc-400 dark:text-zinc-600" />
+                            <p className="mt-3 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                                Select a run to inspect
+                            </p>
+                            <p className="mt-1 text-xs text-zinc-500">
+                                Trigger payloads and step-by-step outputs will appear here.
+                            </p>
+                        </div>
                     ) : (
                         <div className="mt-4 space-y-5">
-                            <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
-                                <div className="flex items-center justify-between gap-3">
-                                    <div>
-                                        <p className="text-base font-semibold text-white">
-                                            {runDetails.run.workflow_name}{" "}
-                                            <span className="text-xs font-normal text-zinc-500">
-                                                (Run #{runDetails.run.run_id})
-                                            </span>
-                                        </p>
-                                        <p className="mt-1 flex items-center gap-1.5 text-xs text-zinc-400">
-                                            <Clock className="h-3.5 w-3.5" />
-                                            Started{" "}
-                                            {formatDateTime(runDetails.run.started_at)} ·
-                                            Duration{" "}
-                                            {formatDuration(
-                                                runDetails.run.started_at,
-                                                runDetails.run.completed_at
-                                            )}
-                                        </p>
-                                    </div>
-                                    <span
-                                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${
-                                            STATUS_BADGES[runDetails.run.status] ||
-                                            STATUS_BADGES.queued
-                                        }`}
-                                    >
-                                        {runDetails.run.status}
-                                    </span>
+                            {/* Run Metadata & Trigger Payload */}
+                            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950/70">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-sm font-semibold text-zinc-950 dark:text-white">
+                                        {runDetails.run.workflow_name}{" "}
+                                        <span className="font-mono text-xs font-normal text-zinc-500">
+                                            #{runDetails.run.run_id}
+                                        </span>
+                                    </p>
+                                    <p className="flex items-center gap-1.5 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+                                        <Clock className="h-3.5 w-3.5" />
+                                        {formatDateTime(runDetails.run.started_at)} ·{" "}
+                                        {formatDuration(
+                                            runDetails.run.started_at,
+                                            runDetails.run.completed_at
+                                        )}
+                                    </p>
                                 </div>
 
                                 <div className="mt-3">
-                                    <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                                    <p className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
                                         Trigger Payload
                                     </p>
-                                    <pre className="mt-1.5 max-h-36 overflow-auto rounded-lg border border-zinc-800 bg-zinc-900 p-2.5 font-mono text-xs text-zinc-300">
+                                    <pre className="mt-1.5 max-h-36 overflow-auto rounded-lg border border-zinc-200 bg-white p-3 font-mono text-xs text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
                                         {JSON.stringify(
                                             runDetails.run.trigger_payload || {},
                                             null,
@@ -630,60 +730,68 @@ function ExecutionsPage() {
                                 </div>
                             </div>
 
-                            <div className="space-y-3">
-                                <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                            {/* Executed Steps Timeline */}
+                            <div>
+                                <p className="mb-3 text-xs font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
                                     Executed Steps ({(runDetails.logs || []).length})
                                 </p>
 
-                                {(runDetails.logs || []).map((log, index) => {
-                                    const isFailed = log.status === "failed";
-                                    const nodeName =
-                                        log.output?.node_name || `Step ${index + 1}`;
-                                    const subtype = log.output?.subtype || "node";
+                                <div className="space-y-3">
+                                    {(runDetails.logs || []).map((log, index) => {
+                                        const isFailed = log.status === "failed";
+                                        const nodeName =
+                                            log.output?.node_name || `Step ${index + 1}`;
+                                        const subtype = log.output?.subtype || "node";
 
-                                    return (
-                                        <div
-                                            key={log.log_id}
-                                            className="rounded-xl border border-zinc-800 bg-zinc-950 p-4"
-                                        >
-                                            <div className="flex items-center justify-between gap-2">
-                                                <div className="flex items-center gap-2">
-                                                    {isFailed ? (
-                                                        <AlertCircle className="h-4 w-4 text-red-400" />
-                                                    ) : (
-                                                        <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                                        return (
+                                            <div key={log.log_id} className="relative">
+                                                <div
+                                                    className={`rounded-xl border p-4 ${
+                                                        isFailed
+                                                            ? "border-red-500/30 bg-red-500/[0.04]"
+                                                            : "border-zinc-200 bg-zinc-50/80 dark:border-zinc-800 dark:bg-zinc-950/60"
+                                                    }`}
+                                                >
+                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                        <div className="flex items-center gap-2">
+                                                            {isFailed ? (
+                                                                <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
+                                                            ) : (
+                                                                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                            )}
+                                                            <span className="text-sm font-semibold text-zinc-950 dark:text-white">
+                                                                {index + 1}. {nodeName}
+                                                            </span>
+                                                            <span className="rounded-md border border-zinc-200 bg-white px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
+                                                                {subtype.replace(/_/g, " ")}
+                                                            </span>
+                                                        </div>
+
+                                                        <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                                            {formatDateTime(log.created_at)}
+                                                        </span>
+                                                    </div>
+
+                                                    {log.error_message && (
+                                                        <div className="mt-2.5 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-600 dark:text-red-400">
+                                                            {log.error_message}
+                                                        </div>
                                                     )}
-                                                    <span className="text-sm font-semibold text-white">
-                                                        {index + 1}. {nodeName}
-                                                    </span>
-                                                    <span className="rounded bg-zinc-800 px-2 py-0.5 text-[10px] uppercase text-zinc-400">
-                                                        {subtype.replace(/_/g, " ")}
-                                                    </span>
-                                                </div>
 
-                                                <span className="text-[11px] text-zinc-500">
-                                                    {formatDateTime(log.created_at)}
-                                                </span>
+                                                    {log.output?.result !== undefined && (
+                                                        <pre className="mt-2.5 max-h-48 overflow-auto rounded-lg border border-zinc-200 bg-white p-3 font-mono text-xs text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+                                                            {JSON.stringify(
+                                                                log.output.result,
+                                                                null,
+                                                                2
+                                                            )}
+                                                        </pre>
+                                                    )}
+                                                </div>
                                             </div>
-
-                                            {log.error_message && (
-                                                <div className="mt-2.5 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-400">
-                                                    {log.error_message}
-                                                </div>
-                                            )}
-
-                                            {log.output?.result !== undefined && (
-                                                <pre className="mt-2.5 max-h-48 overflow-auto rounded-lg border border-zinc-800 bg-zinc-900 p-2.5 font-mono text-xs text-zinc-300">
-                                                    {JSON.stringify(
-                                                        log.output.result,
-                                                        null,
-                                                        2
-                                                    )}
-                                                </pre>
-                                            )}
-                                        </div>
-                                    );
-                                })}
+                                        );
+                                    })}
+                                </div>
                             </div>
                         </div>
                     )}
