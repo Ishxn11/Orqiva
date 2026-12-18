@@ -11,17 +11,25 @@ import {
     updateProfile
 } from "../controllers/auth.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
+import { validate } from "../middleware/validate.middleware.js";
+import {
+    changePasswordSchema,
+    deleteAccountSchema,
+    loginSchema,
+    registerSchema,
+    updateProfileSchema
+} from "../validators/schemas.js";
 
 const router = Router();
 
-router.post("/register", registerUser);
-router.post("/login", loginUser);
+router.post("/register", validate({ body: registerSchema }), registerUser);
+router.post("/login", validate({ body: loginSchema }), loginUser);
 router.post("/refresh", refreshSession);
 router.post("/logout", logoutUser);
 router.post("/logout-all", requireAuth, logoutAllDevices);
 router.get("/me", requireAuth, getCurrentUser);
-router.patch("/profile", requireAuth, updateProfile);
-router.patch("/password", requireAuth, changePassword);
-router.delete("/account", requireAuth, deleteAccount);
+router.patch("/profile", requireAuth, validate({ body: updateProfileSchema }), updateProfile);
+router.patch("/password", requireAuth, validate({ body: changePasswordSchema }), changePassword);
+router.delete("/account", requireAuth, validate({ body: deleteAccountSchema }), deleteAccount);
 
 export default router;

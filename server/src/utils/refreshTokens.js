@@ -5,6 +5,21 @@ export const REFRESH_COOKIE_NAME = "orqiva_refresh_token";
 const REFRESH_TTL_DAYS = 7;
 const REFRESH_TTL_MS = REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000;
 
+function getCookieOptions() {
+    const isProd = process.env.NODE_ENV === "production";
+    const configuredSameSite = (process.env.COOKIE_SAME_SITE || "lax").toLowerCase();
+    const sameSite = ["lax", "strict", "none"].includes(configuredSameSite)
+        ? configuredSameSite
+        : "lax";
+
+    return {
+        httpOnly: true,
+        secure: isProd || sameSite === "none",
+        sameSite,
+        path: "/api/auth"
+    };
+}
+
 function hashToken(rawToken) {
     return crypto.createHash("sha256").update(String(rawToken)).digest("hex");
 }
@@ -28,31 +43,25 @@ export function readRefreshCookie(req) {
     for (const part of cookieHeader.split(";")) {
         const [rawKey, ...rest] = part.trim().split("=");
         if (rawKey === REFRESH_COOKIE_NAME) {
-            return decodeURIComponent(rest.join("="));
+            try {
+                return decodeURIComponent(rest.join("="));
+            } catch {
+                return null;
+            }
         }
     }
     return null;
 }
 
 export function setRefreshCookie(res, rawToken) {
-    const isProd = process.env.NODE_ENV === "production";
     res.cookie(REFRESH_COOKIE_NAME, rawToken, {
-        httpOnly: true,
-        secure: isProd,
-        sameSite: isProd ? "none" : "lax",
-        path: "/api/auth",
+        ...getCookieOptions(),
         maxAge: REFRESH_TTL_MS
     });
 }
 
 export function clearRefreshCookie(res) {
-    const isProd = process.env.NODE_ENV === "production";
-    res.clearCookie(REFRESH_COOKIE_NAME, {
-        httpOnly: true,
-        secure: isProd,
-        sameSite: isProd ? "none" : "lax",
-        path: "/api/auth"
-    });
+    res.clearCookie(REFRESH_COOKIE_NAME, getCookieOptions());
 }
 
 export async function issueRefreshToken({ userId, req = null, familyId = null }) {

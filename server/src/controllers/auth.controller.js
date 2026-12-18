@@ -395,12 +395,7 @@ export async function deleteAccount(req, res) {
         await client.query(`DELETE FROM users WHERE user_id = $1`, [userId]);
         await client.query("COMMIT");
 
-        res.clearCookie("orqiva_refresh_token", {
-            httpOnly: true,
-            sameSite: "lax",
-            secure: process.env.NODE_ENV === "production",
-            path: "/api/auth"
-        });
+        clearRefreshCookie(res);
 
         return res.status(200).json({
             message: "Account permanently deleted."

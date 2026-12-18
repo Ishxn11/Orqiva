@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -20,6 +21,13 @@ import {
 } from "./config/bullBoard.js";
 
 const app = express();
+
+function safeEqual(a, b) {
+    const bufA = Buffer.from(String(a || ""), "utf8");
+    const bufB = Buffer.from(String(b || ""), "utf8");
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+}
 
 app.disable("x-powered-by");
 app.use(helmet());
@@ -49,6 +57,7 @@ app.use(
 );
 
 const isTestEnv = process.env.NODE_ENV === "test";
+const isProdEnv = process.env.NODE_ENV === "production";
 
 const apiLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -83,12 +92,18 @@ app.get("/", (req, res) => {
     });
 });
 
-// Prometheus metrics endpoint (optionally guarded by METRICS_TOKEN in prod)
+// Prometheus metrics endpoint (fails closed in production when METRICS_TOKEN is unset)
 app.get("/metrics", (req, res, next) => {
     const token = process.env.METRICS_TOKEN;
-    if (token && req.headers.authorization !== `Bearer ${token}`) {
+
+    if (isProdEnv && !token) {
+        return res.status(403).send("Metrics disabled in production until METRICS_TOKEN is configured.");
+    }
+
+    if (token && !safeEqual(req.headers.authorization || "", `Bearer ${token}`)) {
         return res.status(401).send("Unauthorized");
     }
+
     return metricsHandler(req, res, next);
 });
 
@@ -104,6 +119,7 @@ app.use("/api/auth/login", authLimiter);
 app.use("/api/auth/register", authLimiter);
 app.use("/api/auth/refresh", authLimiter);
 app.use("/api/auth/password", authLimiter);
+app.use("/api/auth/account", authLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", requireAuth, dashboardRoutes);
 app.use("/api/workspaces", workspaceRoutes);

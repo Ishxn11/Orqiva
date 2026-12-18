@@ -33,7 +33,9 @@ export function bullBoardAuthMiddleware(req, res, next) {
     }
 
     const decoded = Buffer.from(authHeader.slice(6), "base64").toString("utf8");
-    const [user, pass] = decoded.split(":");
+    const separatorIndex = decoded.indexOf(":");
+    const user = separatorIndex === -1 ? decoded : decoded.slice(0, separatorIndex);
+    const pass = separatorIndex === -1 ? "" : decoded.slice(separatorIndex + 1);
 
     if (!safeEqual(user, expectedUser) || !safeEqual(pass, expectedPass)) {
         res.set("WWW-Authenticate", 'Basic realm="Orqiva Queue Admin"');

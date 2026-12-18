@@ -1,5 +1,12 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
+import { validate } from "../middleware/validate.middleware.js";
+import {
+    createIntegrationBodySchema,
+    idParamSchema,
+    listIntegrationsQuerySchema,
+    updateIntegrationBodySchema
+} from "../validators/schemas.js";
 import {
     createIntegration,
     deleteIntegration,
@@ -12,10 +19,10 @@ const router = Router();
 
 router.use(requireAuth);
 
-router.get("/", listIntegrations);
-router.post("/", createIntegration);
-router.put("/:id", updateIntegration);
-router.delete("/:id", deleteIntegration);
-router.post("/:id/test", testIntegration);
+router.get("/", validate({ query: listIntegrationsQuerySchema }), listIntegrations);
+router.post("/", validate({ body: createIntegrationBodySchema }), createIntegration);
+router.put("/:id", validate({ params: idParamSchema, body: updateIntegrationBodySchema }), updateIntegration);
+router.delete("/:id", validate({ params: idParamSchema }), deleteIntegration);
+router.post("/:id/test", validate({ params: idParamSchema }), testIntegration);
 
 export default router;
