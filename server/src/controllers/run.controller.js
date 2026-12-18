@@ -3,6 +3,21 @@ import { isValidBigIntId } from "../utils/validators.js";
 import { createQueuedRun, executeWorkflow } from "../engine/workflowEngine.js";
 import { enqueueWorkflowRun } from "../queues/workflow.queue.js";
 
+const QUEUE_TIMEOUT_MS = 3000;
+
+function withTimeout(promise, ms, label) {
+    let timer;
+    const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+            reject(new Error(`${label} timed out after ${ms}ms`));
+        }, ms);
+    });
+
+    return Promise.race([promise, timeoutPromise]).finally(() => {
+        clearTimeout(timer);
+    });
+}
+
 export async function triggerManualRun(req, res) {
     try {
         const workflowId = req.params.id;
@@ -51,23 +66,63 @@ export async function triggerManualRun(req, res) {
         }
 
         // Production / dev path: create queued run in PostgreSQL & enqueue in Redis/BullMQ
-        const run = await createQueuedRun({
+        const queuedRun = await createQueuedRun({
             workflowId,
             triggerPayload: payload
         });
 
-        await enqueueWorkflowRun({
-            runId: run.run_id,
-            workflowId,
-            triggerPayload: payload
-        });
+        try {
+            await withTimeout(
+                enqueueWorkflowRun({
+                    runId: queuedRun.run_id,
+                    workflowId,
+                    triggerPayload: payload
+                }),
+                QUEUE_TIMEOUT_MS,
+                "Redis queue enqueue"
+            );
 
-        return res.status(202).json({
-            message: "Workflow execution queued.",
-            queued: true,
-            run,
-            logs: []
-        });
+            return res.status(202).json({
+                message: "Workflow execution queued.",
+                queued: true,
+                run: queuedRun,
+                logs: []
+            });
+        } catch (queueError) {
+            // Remove the orphaned queued row before falling back or returning 503
+            await pool
+                .query(
+                    `DELETE FROM workflow_runs WHERE run_id = $1 AND status = 'queued'`,
+                    [queuedRun.run_id]
+                )
+                .catch(() => {});
+
+            if (process.env.NODE_ENV === "production") {
+                console.error("Failed to enqueue workflow run:", queueError.message);
+                return res.status(503).json({
+                    message: "Execution queue is temporarily unavailable. Please try again."
+                });
+            }
+
+            console.warn(
+                `[Orqiva] Queue unavailable (${queueError.message}) — executing workflow #${workflowId} inline.`
+            );
+
+            const { run, logs } = await executeWorkflow({
+                workflowId,
+                triggerPayload: payload
+            });
+
+            return res.status(201).json({
+                message:
+                    run.status === "completed"
+                        ? "Workflow executed successfully."
+                        : "Workflow execution failed.",
+                queued: false,
+                run,
+                logs
+            });
+        }
     } catch (error) {
         if (error.statusCode) {
             return res.status(error.statusCode).json({ message: error.message });

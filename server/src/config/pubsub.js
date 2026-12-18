@@ -4,18 +4,21 @@ let publisher = null;
 let subscriber = null;
 const channelListeners = new Map();
 
-function createRedisClient() {
+function createRedisClient(extraOptions = {}) {
+  const baseOptions = {
+    connectTimeout: 2000,
+    ...extraOptions,
+  };
+
   if (process.env.REDIS_URL) {
-    return new Redis(process.env.REDIS_URL, {
-      maxRetriesPerRequest: null,
-    });
+    return new Redis(process.env.REDIS_URL, baseOptions);
   }
 
   return new Redis({
     host: process.env.REDIS_HOST || "127.0.0.1",
     port: Number(process.env.REDIS_PORT || 6379),
     password: process.env.REDIS_PASSWORD || undefined,
-    maxRetriesPerRequest: null,
+    ...baseOptions,
   });
 }
 
@@ -25,7 +28,10 @@ export function getWorkspaceRunsChannel(workspaceId) {
 
 function getPublisher() {
   if (!publisher) {
-    publisher = createRedisClient();
+    publisher = createRedisClient({
+      maxRetriesPerRequest: 1,
+      enableOfflineQueue: false,
+    });
     publisher.on("error", (err) => {
       console.error("[PubSub Publisher] Redis error:", err.message);
     });
@@ -35,7 +41,9 @@ function getPublisher() {
 
 function getSubscriber() {
   if (!subscriber) {
-    subscriber = createRedisClient();
+    subscriber = createRedisClient({
+      maxRetriesPerRequest: null,
+    });
     subscriber.on("error", (err) => {
       console.error("[PubSub Subscriber] Redis error:", err.message);
     });
@@ -65,19 +73,26 @@ function getSubscriber() {
 
 /**
  * Publish a workflow run lifecycle event to a workspace-scoped Redis channel.
- * Safe no-op in NODE_ENV=test so Vitest never hangs on open Redis sockets.
+ * Never blocks workflow execution if Redis is offline or slow.
  */
 export async function publishRunEvent(workspaceId, event) {
   if (process.env.NODE_ENV === "test" || !workspaceId) return;
 
   try {
+    const pub = getPublisher();
+    if (pub.status !== "ready") return;
+
     const channel = getWorkspaceRunsChannel(workspaceId);
     const payload = JSON.stringify({
       ...event,
       workspaceId: String(workspaceId),
       timestamp: new Date().toISOString(),
     });
-    await getPublisher().publish(channel, payload);
+
+    await Promise.race([
+      pub.publish(channel, payload),
+      new Promise((resolve) => setTimeout(resolve, 1000)),
+    ]);
   } catch (err) {
     console.error("[PubSub] Failed to publish event:", err.message);
   }
@@ -123,15 +138,13 @@ export async function subscribeWorkspaceRuns(workspaceId, listener) {
 }
 
 export async function closePubSub() {
-  const tasks = [];
   if (publisher) {
-    tasks.push(publisher.quit().catch(() => {}));
+    publisher.disconnect();
     publisher = null;
   }
   if (subscriber) {
-    tasks.push(subscriber.quit().catch(() => {}));
+    subscriber.disconnect();
     subscriber = null;
   }
   channelListeners.clear();
-  await Promise.all(tasks);
 }

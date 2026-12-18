@@ -1,9 +1,11 @@
+import WorkflowMiniMap from "../components/workflow/WorkflowMiniMap";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
     Background,
+    BackgroundVariant,
     Controls,
-    MiniMap,
+    MarkerType,
     ReactFlow,
     ReactFlowProvider,
     addEdge,
@@ -15,12 +17,18 @@ import "@xyflow/react/dist/style.css";
 import {
     ArrowLeft,
     CheckCircle2,
+    GitBranch,
+    Maximize2,
     Play,
+    Plus,
     Power,
     PowerOff,
     Save,
-    ShieldAlert
+    ShieldAlert,
+    X
 } from "lucide-react";
+import { useTheme } from "../context/ThemeContext";
+import ThemeToggle from "../components/ThemeToggle";
 import WorkflowNodeCard from "../components/workflow/WorkflowNodeCard";
 import NodeLibrarySidebar from "../components/workflow/NodeLibrarySidebar";
 import NodeConfigPanel from "../components/workflow/NodeConfigPanel";
@@ -45,10 +53,69 @@ const nodeTypes = {
 };
 
 const STATUS_BADGE_STYLES = {
-    draft: "border-amber-500/30 bg-amber-500/10 text-amber-400",
-    active: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
-    inactive: "border-zinc-700 bg-zinc-800 text-zinc-400"
+    draft: "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+    active: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    inactive: "border-zinc-300 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
 };
+
+const PAYLOAD_PRESETS = [
+    {
+        label: "Active Order",
+        value: { status: "active", amount: 250, source: "manual_editor_run" }
+    },
+    {
+        label: "Failed Payment",
+        value: { status: "failed", amount: 99, reason: "card_declined", source: "stripe_test" }
+    },
+    {
+        label: "Empty {}",
+        value: {}
+    }
+];
+
+function buildStyledEdge(edgeBase, isDark) {
+    const handle = edgeBase.sourceHandle || null;
+    const isTrue = handle === "true";
+    const isFalse = handle === "false";
+
+    const stroke = isTrue
+        ? "#10b981"
+        : isFalse
+            ? "#f43f5e"
+            : isDark
+                ? "#60a5fa"
+                : "#3b82f6";
+
+    const label = isTrue ? "True" : isFalse ? "False" : undefined;
+
+    return {
+        ...edgeBase,
+        sourceHandle: handle,
+        type: "default",
+        animated: true,
+        label,
+        labelStyle: {
+            fill: isTrue ? "#059669" : isFalse ? "#e11d48" : isDark ? "#e4e4e7" : "#27272a",
+            fontWeight: 600,
+            fontSize: 11
+        },
+        labelBgStyle: {
+            fill: isDark ? "#18181b" : "#ffffff",
+            fillOpacity: 0.95,
+            stroke: isDark ? "#27272a" : "#e4e4e7",
+            strokeWidth: 1
+        },
+        labelBgPadding: [6, 3],
+        labelBgBorderRadius: 6,
+        markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: 16,
+            height: 16,
+            color: stroke
+        },
+        style: { stroke, strokeWidth: 2 }
+    };
+}
 
 function dbNodeToFlowNode(dbNode) {
     return {
@@ -68,25 +135,24 @@ function dbNodeToFlowNode(dbNode) {
     };
 }
 
-function dbEdgeToFlowEdge(dbEdge) {
-    const handle = dbEdge.source_handle || null;
-    const label =
-        handle === "true" ? "True" : handle === "false" ? "False" : undefined;
-
-    return {
-        id: `e_${dbEdge.edge_id}`,
-        source: String(dbEdge.source_node),
-        target: String(dbEdge.target_node),
-        sourceHandle: handle,
-        animated: true,
-        label,
-        style: { stroke: "#60a5fa", strokeWidth: 2 }
-    };
+function dbEdgeToFlowEdge(dbEdge, isDark) {
+    return buildStyledEdge(
+        {
+            id: `e_${dbEdge.edge_id}`,
+            source: String(dbEdge.source_node),
+            target: String(dbEdge.target_node),
+            sourceHandle: dbEdge.source_handle || null
+        },
+        isDark
+    );
 }
 
 function WorkflowEditorInner() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { theme } = useTheme();
+    const isDark = theme === "dark";
+
     const reactFlowWrapper = useRef(null);
     const { screenToFlowPosition, fitView } = useReactFlow();
 
@@ -109,20 +175,96 @@ function WorkflowEditorInner() {
 
     const [runModalOpen, setRunModalOpen] = useState(false);
     const [testPayloadText, setTestPayloadText] = useState(
-        JSON.stringify(
-            { status: "active", amount: 250, source: "manual_editor_run" },
-            null,
-            2
-        )
+        JSON.stringify(PAYLOAD_PRESETS[0].value, null, 2)
     );
 
     const [validationErrors, setValidationErrors] = useState([]);
     const [statusBanner, setStatusBanner] = useState("");
+    const [toastVisible, setToastVisible] = useState(false);
+    const [toastHovered, setToastHovered] = useState(false);
+    const clearToastTimeoutRef = useRef(null);
+
+    const hasToast = validationErrors.length > 0 || Boolean(statusBanner);
+
+    const dismissToast = useCallback(() => {
+        setToastVisible(false);
+        clearTimeout(clearToastTimeoutRef.current);
+        clearToastTimeoutRef.current = setTimeout(() => {
+            setValidationErrors([]);
+            setStatusBanner("");
+            setLastRunId(null);
+        }, 220);
+    }, []);
+
+    // Animate toast in whenever message/errors change
+    useEffect(() => {
+        clearTimeout(clearToastTimeoutRef.current);
+        if (!hasToast) {
+            setToastVisible(false);
+            return;
+        }
+        const raf = requestAnimationFrame(() => setToastVisible(true));
+        return () => cancelAnimationFrame(raf);
+    }, [hasToast, statusBanner, validationErrors]);
+
+    // Auto-dismiss toast after interval (pauses while hovered)
+    useEffect(() => {
+        if (!hasToast || toastHovered) return;
+
+        const duration =
+            validationErrors.length > 0
+                ? 6000
+                : lastRunId
+                    ? 6500
+                    : 3500;
+
+        const timer = setTimeout(() => {
+            dismissToast();
+        }, duration);
+
+        return () => clearTimeout(timer);
+    }, [hasToast, toastHovered, validationErrors, statusBanner, lastRunId, dismissToast]);
+
+    useEffect(() => {
+        return () => clearTimeout(clearToastTimeoutRef.current);
+    }, []);
 
     const selectedNode = useMemo(
         () => nodes.find((n) => n.id === selectedNodeId) || null,
         [nodes, selectedNodeId]
     );
+
+    // Explicit React Flow CSS variables so canvas & controls always stay synced with Light/Dark theme
+    const reactFlowStyle = useMemo(
+        () =>
+            isDark
+                ? {
+                      backgroundColor: "#09090b",
+                      "--xy-background-color": "#09090b",
+                      "--xy-controls-button-background-color": "#18181b",
+                      "--xy-controls-button-background-color-hover": "#27272a",
+                      "--xy-controls-button-color": "#e4e4e7",
+                      "--xy-controls-button-border-color": "#27272a",
+                      "--xy-minimap-background-color": "#18181b",
+                      "--xy-attribution-background-color": "transparent"
+                  }
+                : {
+                      backgroundColor: "#f4f4f5",
+                      "--xy-background-color": "#f4f4f5",
+                      "--xy-controls-button-background-color": "#ffffff",
+                      "--xy-controls-button-background-color-hover": "#f4f4f5",
+                      "--xy-controls-button-color": "#3f3f46",
+                      "--xy-controls-button-border-color": "#e4e4e7",
+                      "--xy-minimap-background-color": "#ffffff",
+                      "--xy-attribution-background-color": "transparent"
+                  },
+        [isDark]
+    );
+
+    // Re-style existing edges smoothly when Light/Dark mode toggles
+    useEffect(() => {
+        setEdges((eds) => eds.map((edge) => buildStyledEdge(edge, isDark)));
+    }, [isDark, setEdges]);
 
     useEffect(() => {
         async function fetchWorkflowData() {
@@ -135,14 +277,16 @@ function WorkflowEditorInner() {
                 setWorkflowStatus(data.workflow.status || "draft");
 
                 const hydratedNodes = (data.nodes || []).map(dbNodeToFlowNode);
-                const hydratedEdges = (data.edges || []).map(dbEdgeToFlowEdge);
+                const hydratedEdges = (data.edges || []).map((e) =>
+                    dbEdgeToFlowEdge(e, isDark)
+                );
 
                 setNodes(hydratedNodes);
                 setEdges(hydratedEdges);
                 setHasUnsavedChanges(false);
 
                 if (hydratedNodes.length > 0) {
-                    setTimeout(() => fitView({ padding: 0.2 }), 60);
+                    setTimeout(() => fitView({ padding: 0.22 }), 60);
                 }
             } catch (err) {
                 setLoadError(err.message || "Unable to load workflow.");
@@ -152,6 +296,7 @@ function WorkflowEditorInner() {
         }
 
         fetchWorkflowData();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id, setNodes, setEdges, fitView]);
 
     const onNodesChange = useCallback(
@@ -206,27 +351,10 @@ function WorkflowEditorInner() {
                 return;
             }
 
-            const edgeLabel =
-                params.sourceHandle === "true"
-                    ? "True"
-                    : params.sourceHandle === "false"
-                        ? "False"
-                        : undefined;
-
-            setEdges((eds) =>
-                addEdge(
-                    {
-                        ...params,
-                        animated: true,
-                        label: edgeLabel,
-                        style: { stroke: "#60a5fa", strokeWidth: 2 }
-                    },
-                    eds
-                )
-            );
+            setEdges((eds) => addEdge(buildStyledEdge(params, isDark), eds));
             setHasUnsavedChanges(true);
         },
-        [nodes, edges, setEdges]
+        [nodes, edges, setEdges, isDark]
     );
 
     const handleDragOver = useCallback((event) => {
@@ -259,10 +387,10 @@ function WorkflowEditorInner() {
             const template = getNodeTemplate(subtype);
             if (!template) return;
 
-            const offset = nodes.length * 40;
+            const offset = nodes.length * 48;
             const newNode = createFlowNodeFromTemplate(template, {
                 x: 160 + offset,
-                y: 140 + (nodes.length % 4) * 50
+                y: 140 + (nodes.length % 4) * 56
             });
 
             setNodes((nds) => [...nds, newNode]);
@@ -309,7 +437,8 @@ function WorkflowEditorInner() {
             setStatusBanner("");
         } else {
             setValidationErrors([]);
-            setStatusBanner("Workflow validation passed!");
+            setLastRunId(null);
+            setStatusBanner("Workflow validation passed.");
         }
     }, [workflowName, nodes, edges]);
 
@@ -357,16 +486,30 @@ function WorkflowEditorInner() {
             setWorkflowDescription(data.workflow.description || "");
             setWorkflowStatus(data.workflow.status);
             setNodes((data.nodes || []).map(dbNodeToFlowNode));
-            setEdges((data.edges || []).map(dbEdgeToFlowEdge));
+            setEdges((data.edges || []).map((e) => dbEdgeToFlowEdge(e, isDark)));
             setSelectedNodeId(null);
             setHasUnsavedChanges(false);
-            setStatusBanner("Workflow saved to PostgreSQL.");
+            setStatusBanner("Workflow saved.");
         } catch (err) {
             setValidationErrors([err.message || "Failed to save workflow."]);
         } finally {
             setSaving(false);
         }
-    }, [id, workflowName, workflowDescription, nodes, edges, setNodes, setEdges]);
+    }, [id, workflowName, workflowDescription, nodes, edges, setNodes, setEdges, isDark]);
+
+    // Ctrl/Cmd + S shortcut to save
+    useEffect(() => {
+        function handleKeyDown(e) {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+                e.preventDefault();
+                if (!saving) {
+                    handleSaveWorkflow();
+                }
+            }
+        }
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [handleSaveWorkflow, saving]);
 
     const handleToggleActive = useCallback(async () => {
         if (hasUnsavedChanges) {
@@ -428,11 +571,11 @@ function WorkflowEditorInner() {
                 const data = await runWorkflow(id, parsedPayload);
                 setRunModalOpen(false);
                 setLastRunId(data.run.run_id);
-               setStatusBanner(
-    data.queued
-        ? `Run #${data.run.run_id} queued in BullMQ worker.`
-        : `Run #${data.run.run_id} finished with status "${data.run.status}" (${data.logs.length} steps).`
-);
+                setStatusBanner(
+                    data.queued
+                        ? `Run #${data.run.run_id} queued in worker.`
+                        : `Run #${data.run.run_id} ${data.run.status} (${data.logs.length} steps).`
+                );
             } catch (err) {
                 setValidationErrors([err.message || "Failed to execute workflow."]);
             } finally {
@@ -444,104 +587,137 @@ function WorkflowEditorInner() {
 
     if (loadingWorkflow) {
         return (
-            <div className="flex h-screen items-center justify-center bg-zinc-950 text-sm text-zinc-400">
-                Loading workflow canvas...
+            <div className="flex h-screen flex-col items-center justify-center gap-3 bg-zinc-50 text-sm text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
+                <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-300 border-t-blue-600 dark:border-zinc-700 dark:border-t-blue-500" />
+                <span>Loading workflow canvas…</span>
             </div>
         );
     }
 
     if (loadError) {
         return (
-            <div className="flex h-screen flex-col items-center justify-center bg-zinc-950 px-6 text-center text-white">
-                <ShieldAlert className="h-10 w-10 text-red-400" />
-                <h2 className="mt-4 text-xl font-bold">Unable to open workflow</h2>
-                <p className="mt-2 text-sm text-zinc-400">{loadError}</p>
+            <div className="flex h-screen flex-col items-center justify-center bg-zinc-50 px-6 text-center text-zinc-900 dark:bg-zinc-950 dark:text-white">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400">
+                    <ShieldAlert className="h-6 w-6" />
+                </div>
+                <h2 className="mt-4 text-lg font-semibold tracking-tight">Unable to open workflow</h2>
+                <p className="mt-1.5 max-w-sm text-sm text-zinc-500 dark:text-zinc-400">{loadError}</p>
                 <button
                     type="button"
                     onClick={() => navigate("/workflows")}
-                    className="mt-6 cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500"
+                    className="mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-500"
                 >
+                    <ArrowLeft className="h-4 w-4" />
                     Back to Workflows
                 </button>
             </div>
         );
     }
 
+    const titleSize = Math.max(12, Math.min(30, (workflowName || "Untitled workflow").length + 1));
+
+    const toastMotionClass = toastVisible
+        ? "translate-y-0 scale-100 opacity-100"
+        : "-translate-y-3 scale-95 opacity-0 pointer-events-none";
+
     return (
-        <div className="flex h-screen flex-col bg-zinc-950 text-white">
-            <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-zinc-800 bg-zinc-900 px-4">
-                <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-screen flex-col bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+            {/* Precision Top Bar */}
+            <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4 dark:border-zinc-800 dark:bg-zinc-950">
+                <div className="flex min-w-0 items-center gap-2.5">
                     <button
                         type="button"
                         onClick={() => navigate("/workflows")}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
+                        className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
                     >
                         <ArrowLeft className="h-3.5 w-3.5" />
-                        Workflows
+                        <span className="hidden sm:inline">Workflows</span>
                     </button>
+
+                    <div className="h-4 w-px shrink-0 bg-zinc-200 dark:bg-zinc-800" />
 
                     <input
                         type="text"
+                        size={titleSize}
                         value={workflowName}
                         onChange={(e) => {
                             setWorkflowName(e.target.value);
                             setHasUnsavedChanges(true);
                         }}
-                        className="w-48 rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-semibold text-white hover:border-zinc-700 focus:border-blue-500 focus:bg-zinc-950 focus:outline-none sm:w-72"
+                        placeholder="Untitled workflow"
+                        className="min-w-[110px] max-w-[260px] rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-semibold tracking-tight text-zinc-900 transition hover:border-zinc-200 hover:bg-zinc-50 focus:border-blue-500 focus:bg-white focus:outline-none dark:text-white dark:hover:border-zinc-800 dark:hover:bg-zinc-900 dark:focus:border-blue-500 dark:focus:bg-zinc-900"
                     />
 
                     <span
-                        className={`hidden rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize sm:inline-block ${
+                        className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize sm:inline-flex ${
                             STATUS_BADGE_STYLES[workflowStatus] || STATUS_BADGE_STYLES.draft
                         }`}
                     >
+                        <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                                workflowStatus === "active"
+                                    ? "bg-emerald-500"
+                                    : workflowStatus === "draft"
+                                        ? "bg-amber-500"
+                                        : "bg-zinc-400"
+                            }`}
+                        />
                         {workflowStatus}
                     </span>
 
                     {hasUnsavedChanges && (
-                        <span className="hidden text-xs text-amber-400 lg:inline">
-                            ● Unsaved changes
+                        <span className="hidden shrink-0 items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400 lg:inline-flex">
+                            Unsaved
                         </span>
                     )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => fitView({ padding: 0.2 })}
-                        className="hidden cursor-pointer rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800 sm:inline-block"
-                    >
-                        Fit View
-                    </button>
+                <div className="flex shrink-0 items-center gap-2">
+                    {/* Utility controls */}
+                    <div className="hidden items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-900 md:flex">
+                        <button
+                            type="button"
+                            onClick={() => fitView({ padding: 0.22 })}
+                            title="Fit workflow to screen"
+                            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-zinc-600 transition hover:bg-white hover:text-zinc-900 hover:shadow-xs dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                        >
+                            <Maximize2 className="h-3.5 w-3.5" />
+                            Fit
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleValidateWorkflow}
+                            title="Validate graph connections"
+                            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-zinc-600 transition hover:bg-white hover:text-zinc-900 hover:shadow-xs dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                        >
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                            Validate
+                        </button>
+                    </div>
 
-                    <button
-                        type="button"
-                        onClick={handleValidateWorkflow}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
-                    >
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                        Validate
-                    </button>
+                    <ThemeToggle />
+
+                    <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800" />
 
                     <button
                         type="button"
                         disabled={togglingStatus || saving}
                         onClick={handleToggleActive}
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
+                        className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition disabled:opacity-50 ${
                             workflowStatus === "active"
-                                ? "border-amber-500/40 text-amber-400 hover:bg-amber-500/10"
-                                : "border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10"
+                                ? "border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-400"
+                                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400"
                         }`}
                     >
                         {workflowStatus === "active" ? (
                             <>
                                 <PowerOff className="h-3.5 w-3.5" />
-                                Deactivate
+                                <span className="hidden sm:inline">Deactivate</span>
                             </>
                         ) : (
                             <>
                                 <Power className="h-3.5 w-3.5" />
-                                Activate
+                                <span className="hidden sm:inline">Activate</span>
                             </>
                         )}
                     </button>
@@ -550,80 +726,125 @@ function WorkflowEditorInner() {
                         type="button"
                         disabled={running || saving}
                         onClick={() => setRunModalOpen(true)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-500 disabled:opacity-50"
                     >
-                        <Play className="h-3.5 w-3.5" />
-                        {running ? "Running..." : "Run Now"}
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        {running ? "Running…" : "Run"}
                     </button>
 
                     <button
                         type="button"
                         disabled={saving}
                         onClick={handleSaveWorkflow}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:opacity-50"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-500 disabled:opacity-50"
                     >
                         <Save className="h-3.5 w-3.5" />
-                        {saving ? "Saving..." : "Save"}
+                        {saving ? "Saving…" : "Save"}
                     </button>
                 </div>
             </header>
 
-            {validationErrors.length > 0 && (
-                <div className="flex items-start justify-between gap-4 border-b border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
-                    <div className="flex items-start gap-2">
-                        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-                        <ul className="list-disc space-y-0.5 pl-4">
-                            {validationErrors.map((err) => (
-                                <li key={err}>{err}</li>
-                            ))}
-                        </ul>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => setValidationErrors([])}
-                        className="cursor-pointer text-red-400 hover:underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
-
-            {statusBanner && (
-                <div className="flex items-center justify-between border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-300">
-                    <div>
-                        <span>{statusBanner}</span>
-                        {lastRunId && (
-                            <button
-                                type="button"
-                                onClick={() => navigate(`/executions?runId=${lastRunId}`)}
-                                className="ml-3 cursor-pointer font-semibold text-emerald-200 underline hover:text-white"
-                            >
-                                View Logs →
-                            </button>
-                        )}
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setStatusBanner("");
-                            setLastRunId(null);
-                        }}
-                        className="cursor-pointer text-emerald-400 hover:underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
-
+            {/* Main 3-Pane Workspace */}
             <div className="flex min-h-0 flex-1">
                 <NodeLibrarySidebar onAddNodeClick={handleAddNodeClick} />
 
                 <div
                     ref={reactFlowWrapper}
-                    className="relative flex-1 bg-zinc-950"
+                    className="relative flex-1 bg-zinc-100 dark:bg-zinc-950"
                     onDragOver={handleDragOver}
                     onDrop={handleDrop}
                 >
+                    {/* Animated Auto-Dismiss Validation Error Toast */}
+                    {validationErrors.length > 0 && (
+                        <div
+                            onMouseEnter={() => setToastHovered(true)}
+                            onMouseLeave={() => setToastHovered(false)}
+                            className={`absolute top-4 left-1/2 z-20 flex w-[92%] max-w-lg -translate-x-1/2 items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-white/95 px-4 py-3 text-xs text-red-700 shadow-lg backdrop-blur transition-all duration-200 ease-out dark:bg-zinc-900/95 dark:text-red-300 ${toastMotionClass}`}
+                        >
+                            <div className="flex items-start gap-2.5">
+                                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                                <ul className="space-y-1">
+                                    {validationErrors.map((err) => (
+                                        <li key={err} className="leading-snug">
+                                            {err}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={dismissToast}
+                                className="cursor-pointer rounded p-0.5 text-red-500 transition hover:bg-red-500/10"
+                                aria-label="Dismiss errors"
+                            >
+                                <X className="h-3.5 w-3.5" />
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Animated Auto-Dismiss Success Toast */}
+                    {statusBanner && validationErrors.length === 0 && (
+                        <div
+                            onMouseEnter={() => setToastHovered(true)}
+                            onMouseLeave={() => setToastHovered(false)}
+                            className={`absolute top-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-emerald-500/30 bg-white/95 px-4 py-2.5 text-xs font-medium text-emerald-700 shadow-lg backdrop-blur transition-all duration-200 ease-out dark:bg-zinc-900/95 dark:text-emerald-300 ${toastMotionClass}`}
+                        >
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                            <span>{statusBanner}</span>
+                            {lastRunId && (
+                                <button
+                                    type="button"
+                                    onClick={() => navigate(`/executions?runId=${lastRunId}`)}
+                                    className="cursor-pointer rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700 transition hover:bg-emerald-500/25 dark:text-emerald-200"
+                                >
+                                    View Logs →
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={dismissToast}
+                                className="cursor-pointer rounded p-0.5 text-emerald-600 transition hover:bg-emerald-500/10 dark:text-emerald-400"
+                                aria-label="Dismiss notification"
+                            >
+                                <X className="h-3.5 w-3.5" />
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Empty Canvas Starter Overlay */}
+                    {nodes.length === 0 && (
+                        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+                            <div className="pointer-events-auto max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
+                                    <GitBranch className="h-5 w-5" />
+                                </div>
+                                <h3 className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
+                                    Start building your workflow
+                                </h3>
+                                <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                                    Drag any node from the left palette onto the canvas, or drop in a starter trigger right away.
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => handleAddNodeClick("manual_trigger")}
+                                    className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-500"
+                                >
+                                    <Plus className="h-3.5 w-3.5" />
+                                    Add Manual Trigger
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Subtle Canvas Stats Pill */}
+                    <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-200 bg-white/95 px-3.5 py-1.5 text-[11px] font-medium text-zinc-500 shadow-xs backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 dark:text-zinc-400 md:flex">
+                        <span>{nodes.length} {nodes.length === 1 ? "node" : "nodes"}</span>
+                        <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                        <span>{edges.length} {edges.length === 1 ? "connection" : "connections"}</span>
+                        <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                        <span className="font-mono text-[10px]">Ctrl+S to save</span>
+                    </div>
+
                     <ReactFlow
                         nodes={nodes}
                         edges={edges}
@@ -634,17 +855,21 @@ function WorkflowEditorInner() {
                         onNodeClick={(_, node) => setSelectedNodeId(node.id)}
                         onPaneClick={() => setSelectedNodeId(null)}
                         deleteKeyCode={["Backspace", "Delete"]}
-                        colorMode="dark"
+                        colorMode={isDark ? "dark" : "light"}
+                        style={reactFlowStyle}
                         fitView
                     >
-                        <Background color="#27272a" gap={20} />
-                        <Controls />
-                        <MiniMap
-                            nodeStrokeWidth={3}
-                            pannable
-                            zoomable
-                            className="!bg-zinc-900 !border !border-zinc-800"
+                        <Background
+                            variant={BackgroundVariant.Dots}
+                            color={isDark ? "#27272a" : "#d4d4d8"}
+                            gap={20}
+                            size={1.25}
                         />
+                        <Controls className="!overflow-hidden !rounded-xl !border !border-zinc-200 !shadow-sm dark:!border-zinc-800" />
+                       {nodes.length > 0 && (
+                           <WorkflowMiniMap nodes={nodes} edges={edges} isDark={isDark} />
+                       )}
+
                     </ReactFlow>
                 </div>
 
@@ -656,36 +881,71 @@ function WorkflowEditorInner() {
                 />
             </div>
 
+            {/* Test Run Payload Modal */}
             {runModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
-                    <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
-                        <h3 className="text-base font-semibold text-white">
-                            Run Workflow with Test Payload
-                        </h3>
-                        <p className="mt-1 text-xs text-zinc-400">
-                            Pass a JSON object to test conditions and template variables (e.g., {"{{payload.status}}"}).
-                        </p>
-                        <form onSubmit={handleRunWorkflow} className="mt-4 space-y-4">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 backdrop-blur-xs">
+                    <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <h3 className="text-base font-semibold tracking-tight text-zinc-900 dark:text-white">
+                                    Run Workflow
+                                </h3>
+                                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                                    Pass a test JSON payload to evaluate conditions and{" "}
+                                    <code className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[11px] text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                                        {"{{payload.*}}"}
+                                    </code>{" "}
+                                    variables.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setRunModalOpen(false)}
+                                className="cursor-pointer rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+
+                        <div className="mt-4 flex flex-wrap gap-1.5">
+                            {PAYLOAD_PRESETS.map((preset) => (
+                                <button
+                                    key={preset.label}
+                                    type="button"
+                                    onClick={() =>
+                                        setTestPayloadText(JSON.stringify(preset.value, null, 2))
+                                    }
+                                    className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-200"
+                                >
+                                    {preset.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <form onSubmit={handleRunWorkflow} className="mt-3 space-y-4">
                             <textarea
-                                rows={6}
+                                rows={7}
                                 value={testPayloadText}
                                 onChange={(e) => setTestPayloadText(e.target.value)}
-                                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 p-3 font-mono text-xs text-white focus:border-blue-500 focus:outline-none"
+                                spellCheck={false}
+                                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3 font-mono text-xs text-zinc-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
+
                             />
                             <div className="flex justify-end gap-2">
                                 <button
                                     type="button"
                                     onClick={() => setRunModalOpen(false)}
-                                    className="cursor-pointer rounded-lg border border-zinc-700 px-3.5 py-2 text-xs text-zinc-300 hover:bg-zinc-800"
+                                    className="cursor-pointer rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={running}
-                                    className="cursor-pointer rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
                                 >
-                                    {running ? "Running..." : "Execute Run"}
+                                    <Play className="h-3.5 w-3.5 fill-current" />
+                                    {running ? "Running…" : "Execute Run"}
                                 </button>
                             </div>
                         </form>

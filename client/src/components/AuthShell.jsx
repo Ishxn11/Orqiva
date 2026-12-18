@@ -40,60 +40,65 @@ function AuthShell({ children }) {
                     </div>
 
                     {/* Miniature DAG Pipeline Preview */}
-                    <div className="w-full rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950/90">
-                        <div className="flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">
-                            <div>
-                                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                                    ACTIVE WORKFLOW
-                                </p>
-                                <p className="mt-0.5 text-sm font-semibold">
-                                    Inbound Lead Router
-                                </p>
+                    <div>
+                        <div className="w-full rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950/90">
+                            <div className="flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">
+                                <div>
+                                    <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                                        EXAMPLE WORKFLOW
+                                    </p>
+                                    <p className="mt-0.5 text-sm font-semibold">
+                                        Inbound Lead Router
+                                    </p>
+                                </div>
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                                    Demo Preview
+                                </span>
                             </div>
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                Live
-                            </span>
-                        </div>
 
-                        <div className="mt-4 space-y-2.5">
-                            {PIPELINE_STEPS.map((step, index) => {
-                                const Icon = step.icon;
-                                return (
-                                    <div key={step.title}>
-                                        <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50/80 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/70">
-                                            <div className="flex items-center gap-3">
-                                                <div className="flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
-                                                    <Icon className="h-4 w-4" />
+                            <div className="mt-4 space-y-2.5">
+                                {PIPELINE_STEPS.map((step, index) => {
+                                    const Icon = step.icon;
+                                    return (
+                                        <div key={step.title}>
+                                            <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50/80 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/70">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+                                                        <Icon className="h-4 w-4" />
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-sm font-medium leading-none">
+                                                            {step.title}
+                                                        </p>
+                                                        <p className="mt-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                                                            {step.meta}
+                                                        </p>
+                                                    </div>
                                                 </div>
-                                                <div>
-                                                    <p className="text-sm font-medium leading-none">
-                                                        {step.title}
-                                                    </p>
-                                                    <p className="mt-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                                                        {step.meta}
-                                                    </p>
-                                                </div>
+                                                <span className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums ${step.badgeTone}`}>
+                                                    {step.badge}
+                                                </span>
                                             </div>
-                                            <span className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums ${step.badgeTone}`}>
-                                                {step.badge}
-                                            </span>
+                                            {index < PIPELINE_STEPS.length - 1 && (
+                                                <div className="ml-7 h-3 w-px bg-zinc-300 dark:bg-zinc-700" />
+                                            )}
                                         </div>
-                                        {index < PIPELINE_STEPS.length - 1 && (
-                                            <div className="ml-7 h-3 w-px bg-zinc-300 dark:bg-zinc-700" />
-                                        )}
-                                    </div>
-                                );
-                            })}
+                                    );
+                                })}
+                            </div>
+
+                            <div className="mt-4 flex items-center justify-between border-t border-zinc-200 pt-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                                <span className="inline-flex items-center gap-1.5">
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                                    Redis Queue + SSE Stream
+                                </span>
+                                <span className="font-mono tabular-nums">3 / 3 nodes</span>
+                            </div>
                         </div>
 
-                        <div className="mt-4 flex items-center justify-between border-t border-zinc-200 pt-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-                            <span className="inline-flex items-center gap-1.5">
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                                Redis Queue + SSE Stream
-                            </span>
-                            <span className="font-mono tabular-nums">3 / 3 nodes</span>
-                        </div>
+                        <p className="mt-2.5 text-center text-[11px] text-zinc-500 dark:text-zinc-500">
+                            Illustrative demo preview — build and run your own workflows after signing in.
+                        </p>
                     </div>
 
                     <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
