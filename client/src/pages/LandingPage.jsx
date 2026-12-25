@@ -932,7 +932,7 @@ function LandingPage({ user }) {
                     <div className="flex items-center gap-3">
                         <OrqivaLogo size="sm" />
                         <span>·</span>
-                        <span>Built in India</span>
+                        <span>@2026 Orqiva</span>
                     </div>
                     <div className="flex items-center gap-5">
                         <Link
