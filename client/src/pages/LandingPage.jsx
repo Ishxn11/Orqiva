@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
 import {
     Activity,
     ArrowRight,
@@ -20,6 +23,8 @@ import {
 } from "lucide-react";
 import OrqivaLogo from "../components/OrqivaLogo";
 import ThemeToggle from "../components/ThemeToggle";
+
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const DEMO_FLOWS = [
     {
@@ -67,7 +72,7 @@ const DEMO_FLOWS = [
                 icon: Play,
                 role: "Trigger",
                 title: "Manual / API Trigger",
-                detail: "payload.status = \"active\"",
+                detail: 'payload.status = "active"',
                 accent: "emerald",
                 result: "Payload loaded"
             },
@@ -217,7 +222,23 @@ const CAPABILITIES = [
     }
 ];
 
+function SplitWords({ text, className = "" }) {
+    const words = text.split(" ");
+    return words.map((word, idx) => (
+        <span
+            key={`${word}-${idx}`}
+            className="inline-block overflow-hidden align-bottom pb-0.5"
+        >
+            <span className={`hero-word inline-block ${className}`}>
+                {word}
+                {idx < words.length - 1 ? "\u00A0" : ""}
+            </span>
+        </span>
+    ));
+}
+
 function LandingPage({ user }) {
+    const containerRef = useRef(null);
     const [activeFlowId, setActiveFlowId] = useState(DEMO_FLOWS[0].id);
     const [completedSteps, setCompletedSteps] = useState(3);
     const [runningStep, setRunningStep] = useState(-1);
@@ -235,11 +256,207 @@ function LandingPage({ user }) {
         return () => clearTimers();
     }, []);
 
+    const { contextSafe } = useGSAP(
+        () => {
+            const mm = gsap.matchMedia();
+
+            mm.add("(prefers-reduced-motion: no-preference)", () => {
+                // Scrubbed top scroll-progress bar
+                gsap.to(".scroll-progress", {
+                    scaleX: 1,
+                    ease: "none",
+                    scrollTrigger: {
+                        trigger: containerRef.current,
+                        start: "top top",
+                        end: "bottom bottom",
+                        scrub: 0.15
+                    }
+                });
+
+                // 1. Hero Timeline with masked word-by-word reveal
+                const heroTl = gsap.timeline({
+                    defaults: { ease: "power3.out" }
+                });
+
+                heroTl
+                    .from(".hero-badge", {
+                        y: 14,
+                        opacity: 0,
+                        duration: 0.45,
+                        clearProps: "transform"
+                    })
+                    .from(
+                        ".hero-word",
+                        {
+                            yPercent: 115,
+                            opacity: 0,
+                            duration: 0.65,
+                            stagger: 0.045,
+                            ease: "power4.out",
+                            clearProps: "transform"
+                        },
+                        "-=0.25"
+                    )
+                    .from(
+                        ".hero-stagger",
+                        {
+                            y: 22,
+                            opacity: 0,
+                            duration: 0.55,
+                            stagger: 0.08,
+                            clearProps: "transform"
+                        },
+                        "-=0.35"
+                    )
+                    .from(
+                        ".hero-demo-card",
+                        {
+                            y: 28,
+                            scale: 0.97,
+                            opacity: 0,
+                            duration: 0.75,
+                            clearProps: "transform"
+                        },
+                        "-=0.5"
+                    );
+
+                // 2. How It Works
+                gsap.from(".how-header", {
+                    y: 22,
+                    opacity: 0,
+                    duration: 0.6,
+                    ease: "power3.out",
+                    scrollTrigger: {
+                        trigger: ".how-section",
+                        start: "top 82%",
+                        once: true
+                    }
+                });
+
+                gsap.from(".how-card", {
+                    y: 30,
+                    opacity: 0,
+                    duration: 0.65,
+                    stagger: 0.12,
+                    ease: "power3.out",
+                    clearProps: "transform",
+                    scrollTrigger: {
+                        trigger: ".how-grid",
+                        start: "top 84%",
+                        once: true
+                    }
+                });
+
+                // 3. Before vs. With Orqiva
+                gsap.from(".compare-left", {
+                    x: -28,
+                    opacity: 0,
+                    duration: 0.7,
+                    ease: "power3.out",
+                    clearProps: "transform",
+                    scrollTrigger: {
+                        trigger: ".compare-grid",
+                        start: "top 82%",
+                        once: true
+                    }
+                });
+
+                gsap.from(".compare-right", {
+                    x: 28,
+                    opacity: 0,
+                    duration: 0.7,
+                    ease: "power3.out",
+                    clearProps: "transform",
+                    scrollTrigger: {
+                        trigger: ".compare-grid",
+                        start: "top 82%",
+                        once: true
+                    }
+                });
+
+                // 4. Capabilities Grid
+                gsap.from(".cap-card", {
+                    y: 28,
+                    opacity: 0,
+                    duration: 0.65,
+                    stagger: 0.1,
+                    ease: "power3.out",
+                    clearProps: "transform",
+                    scrollTrigger: {
+                        trigger: ".cap-grid",
+                        start: "top 84%",
+                        once: true
+                    }
+                });
+
+                // 5. Closing CTA Card
+                gsap.from(".cta-card", {
+                    y: 26,
+                    scale: 0.97,
+                    opacity: 0,
+                    duration: 0.7,
+                    ease: "power3.out",
+                    clearProps: "transform",
+                    scrollTrigger: {
+                        trigger: ".cta-card",
+                        start: "top 86%",
+                        once: true
+                    }
+                });
+            });
+        },
+        { scope: containerRef }
+    );
+
+    const animateScenarioSwitch = contextSafe(() => {
+        gsap.fromTo(
+            ".demo-step-card",
+            { y: 12, opacity: 0 },
+            {
+                y: 0,
+                opacity: 1,
+                duration: 0.35,
+                stagger: 0.06,
+                ease: "power2.out",
+                clearProps: "transform"
+            }
+        );
+    });
+
+    const popDemoBadge = contextSafe((idx) => {
+        gsap.fromTo(
+            `.demo-badge-${idx}`,
+            { scale: 0.75, opacity: 0.4 },
+            {
+                scale: 1,
+                opacity: 1,
+                duration: 0.38,
+                ease: "back.out(1.7)",
+                clearProps: "transform"
+            }
+        );
+    });
+
+    const popDemoOutput = contextSafe(() => {
+        gsap.fromTo(
+            ".demo-output-box",
+            { y: 8, opacity: 0.5 },
+            {
+                y: 0,
+                opacity: 1,
+                duration: 0.4,
+                ease: "power3.out",
+                clearProps: "transform"
+            }
+        );
+    });
+
     function handleSelectFlow(flowId) {
         clearTimers();
         setActiveFlowId(flowId);
         setRunningStep(-1);
         setCompletedSteps(3);
+        requestAnimationFrame(() => animateScenarioSwitch());
     }
 
     function handleRunDemo() {
@@ -250,17 +467,21 @@ function LandingPage({ user }) {
         const t1 = setTimeout(() => {
             setCompletedSteps(1);
             setRunningStep(1);
-        }, 550);
+            popDemoBadge(0);
+        }, 520);
 
         const t2 = setTimeout(() => {
             setCompletedSteps(2);
             setRunningStep(2);
-        }, 1150);
+            popDemoBadge(1);
+        }, 1080);
 
         const t3 = setTimeout(() => {
             setCompletedSteps(3);
             setRunningStep(-1);
-        }, 1750);
+            popDemoBadge(2);
+            popDemoOutput();
+        }, 1640);
 
         timersRef.current = [t1, t2, t3];
     }
@@ -268,8 +489,11 @@ function LandingPage({ user }) {
     const isSimulating = runningStep !== -1;
 
     return (
-        <div className="min-h-screen bg-[#FAF9F6] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-            {/* Top Navigation */}
+        <div
+            ref={containerRef}
+            className="min-h-screen bg-[#FAF9F6] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100"
+        >
+            {/* Top Navigation + Scrubbed Scroll-Progress Bar */}
             <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-[#FAF9F6]/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
                 <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
                     <Link to="/" className="flex items-center gap-2">
@@ -303,74 +527,83 @@ function LandingPage({ user }) {
                         {user ? (
                             <Link
                                 to="/dashboard"
-                                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-500 sm:text-sm"
+                                className="orq-press orq-arrow-group inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-500 sm:text-sm"
                             >
                                 Open Dashboard
-                                <ArrowRight className="h-3.5 w-3.5" />
+                                <ArrowRight className="orq-arrow h-3.5 w-3.5" />
                             </Link>
                         ) : (
                             <>
                                 <Link
                                     to="/login"
-                                    className="inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium text-zinc-700 transition hover:bg-zinc-200/70 hover:text-zinc-950 sm:text-sm dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
+                                    className="orq-press inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-200/70 hover:text-zinc-950 sm:text-sm dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
                                 >
                                     Sign in
                                 </Link>
                                 <Link
                                     to="/register"
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-500 sm:text-sm"
+                                    className="orq-press orq-arrow-group inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-500 sm:text-sm"
                                 >
                                     Start free
-                                    <ArrowRight className="h-3.5 w-3.5" />
+                                    <ArrowRight className="orq-arrow h-3.5 w-3.5" />
                                 </Link>
                             </>
                         )}
                     </div>
                 </div>
+
+                {/* 2px Scrubbed Scroll-Progress Bar */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-transparent">
+                    <div className="scroll-progress h-full origin-left scale-x-0 bg-blue-600 dark:bg-blue-400" />
+                </div>
             </header>
 
             <main>
                 {/* Hero + Interactive Demo */}
-                <section id="demo" className="bg-dot-grid relative overflow-hidden border-b border-zinc-200/80 dark:border-zinc-800/80">
+                <section
+                    id="demo"
+                    className="bg-dot-grid relative overflow-hidden border-b border-zinc-200/80 dark:border-zinc-800/80"
+                >
                     <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:py-24">
                         {/* Left Copy */}
                         <div className="lg:col-span-6">
-                            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-600/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-500/25 dark:text-emerald-300">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            <div className="hero-badge inline-flex items-center gap-2 rounded-full border border-emerald-600/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-500/25 dark:text-emerald-300">
+                                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
                                 Visual workflow automation, built for clarity
                             </div>
 
-                            <h1 className="mt-5 text-4xl font-bold tracking-tight text-zinc-950 sm:text-5xl sm:leading-[1.1] dark:text-white">
-                                Connect your tools once.{" "}
-                                <span className="text-blue-600 dark:text-blue-400">
-                                    Orqiva runs them reliably.
-                                </span>
+                            <h1 className="mt-5 text-4xl font-bold tracking-tight text-zinc-950 sm:text-5xl sm:leading-[1.12] dark:text-white">
+                                <SplitWords text="Connect your tools once." />{" "}
+                                <SplitWords
+                                    text="Orqiva runs them reliably."
+                                    className="text-blue-600 dark:text-blue-400"
+                                />
                             </h1>
 
-                            <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
+                            <p className="hero-stagger mt-5 max-w-xl text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
                                 Build visual workflows with webhooks, cron schedules, branching logic, HTTP APIs, and AI steps—and watch every run happen live instead of digging through mystery scripts.
                             </p>
 
-                            <div className="mt-8 flex flex-wrap items-center gap-3">
+                            <div className="hero-stagger mt-8 flex flex-wrap items-center gap-3">
                                 <Link
                                     to={user ? "/dashboard" : "/register"}
-                                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500"
+                                    className="orq-press orq-arrow-group inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-blue-500"
                                 >
                                     {user ? "Go to your workspace" : "Start building free"}
-                                    <ArrowRight className="h-4 w-4" />
+                                    <ArrowRight className="orq-arrow h-4 w-4" />
                                 </Link>
                                 <button
                                     type="button"
                                     onClick={handleRunDemo}
                                     disabled={isSimulating}
-                                    className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 text-sm font-semibold text-zinc-800 shadow-xs transition hover:border-zinc-400 hover:bg-zinc-50 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+                                    className="orq-press inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 text-sm font-semibold text-zinc-800 shadow-xs hover:border-zinc-400 hover:bg-zinc-50 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
                                 >
                                     <Play className="h-3.5 w-3.5 fill-current text-emerald-600 dark:text-emerald-400" />
                                     {isSimulating ? "Running demo…" : "Play interactive demo"}
                                 </button>
                             </div>
 
-                            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                            <div className="hero-stagger mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">
                                 <span className="inline-flex items-center gap-1.5">
                                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                                     No-loop DAG safety
@@ -387,8 +620,8 @@ function LandingPage({ user }) {
                         </div>
 
                         {/* Right Playable Interactive Demo Card */}
-                        <div className="lg:col-span-6">
-                            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-md dark:border-zinc-800 dark:bg-zinc-900/95">
+                        <div className="hero-demo-card lg:col-span-6">
+                            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-md transition-shadow hover:shadow-lg dark:border-zinc-800 dark:bg-zinc-900/95">
                                 {/* Card Header */}
                                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3.5 dark:border-zinc-800">
                                     <div>
@@ -404,7 +637,7 @@ function LandingPage({ user }) {
                                         type="button"
                                         onClick={handleRunDemo}
                                         disabled={isSimulating}
-                                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-500 disabled:opacity-60"
+                                        className="orq-press inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-emerald-500 disabled:opacity-60"
                                     >
                                         {isSimulating ? (
                                             <>
@@ -429,7 +662,7 @@ function LandingPage({ user }) {
                                                 key={flow.id}
                                                 type="button"
                                                 onClick={() => handleSelectFlow(flow.id)}
-                                                className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                                                className={`orq-press cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium ${
                                                     selected
                                                         ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
                                                         : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200/80 hover:text-zinc-900 dark:bg-zinc-800/80 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
@@ -450,11 +683,11 @@ function LandingPage({ user }) {
                                         const isDone = completedSteps > index;
 
                                         return (
-                                            <div key={step.title}>
+                                            <div key={step.title} className="demo-step-card">
                                                 <div
-                                                    className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-all ${
+                                                    className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-all duration-200 ${
                                                         isRunning
-                                                            ? "border-blue-500 bg-blue-50/70 shadow-xs dark:border-blue-500 dark:bg-blue-950/30"
+                                                            ? "scale-[1.015] border-blue-500 bg-blue-50/70 shadow-sm dark:border-blue-500 dark:bg-blue-950/30"
                                                             : "border-zinc-200/90 bg-zinc-50/70 dark:border-zinc-800 dark:bg-zinc-950/70"
                                                     }`}
                                                 >
@@ -480,7 +713,7 @@ function LandingPage({ user }) {
                                                     </div>
 
                                                     <span
-                                                        className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium transition ${
+                                                        className={`demo-badge-${index} shrink-0 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium ${
                                                             isRunning
                                                                 ? "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300"
                                                                 : isDone
@@ -497,7 +730,13 @@ function LandingPage({ user }) {
                                                 </div>
 
                                                 {index < activeFlow.steps.length - 1 && (
-                                                    <div className="ml-7 h-3 w-px bg-zinc-300 dark:bg-zinc-700" />
+                                                    <div
+                                                        className={`ml-7 h-3 w-0.5 transition-colors duration-300 ${
+                                                            isDone
+                                                                ? "bg-emerald-500"
+                                                                : "bg-zinc-300 dark:bg-zinc-700"
+                                                        }`}
+                                                    />
                                                 )}
                                             </div>
                                         );
@@ -505,7 +744,7 @@ function LandingPage({ user }) {
                                 </div>
 
                                 {/* Sample Output Box */}
-                                <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950">
+                                <div className="demo-output-box mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950">
                                     <div className="flex items-center justify-between text-[11px]">
                                         <span className="font-medium text-zinc-500 dark:text-zinc-400">
                                             Illustrative step output
@@ -526,8 +765,11 @@ function LandingPage({ user }) {
                 </section>
 
                 {/* How It Works in 3 Steps */}
-                <section id="how-it-works" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-                    <div className="max-w-xl">
+                <section
+                    id="how-it-works"
+                    className="how-section mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20"
+                >
+                    <div className="how-header max-w-xl">
                         <p className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                             How it works
                         </p>
@@ -539,11 +781,11 @@ function LandingPage({ user }) {
                         </p>
                     </div>
 
-                    <div className="mt-10 grid gap-5 md:grid-cols-3">
+                    <div className="how-grid mt-10 grid gap-5 md:grid-cols-3">
                         {HOW_IT_WORKS.map((item) => (
                             <div
                                 key={item.step}
-                                className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/70"
+                                className="how-card orq-card-lift rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/70"
                             >
                                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600/10 font-mono text-xs font-bold text-blue-700 dark:text-blue-400">
                                     {item.step}
@@ -571,8 +813,8 @@ function LandingPage({ user }) {
                             </h2>
                         </div>
 
-                        <div className="mt-10 grid gap-6 md:grid-cols-2">
-                            <div className="rounded-2xl border border-rose-200/80 bg-rose-50/40 p-6 dark:border-rose-900/40 dark:bg-rose-950/15">
+                        <div className="compare-grid mt-10 grid gap-6 md:grid-cols-2">
+                            <div className="compare-left orq-card-lift rounded-2xl border border-rose-200/80 bg-rose-50/40 p-6 dark:border-rose-900/40 dark:bg-rose-950/15">
                                 <p className="text-xs font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-400">
                                     Without Orqiva
                                 </p>
@@ -591,7 +833,7 @@ function LandingPage({ user }) {
                                 </ul>
                             </div>
 
-                            <div className="rounded-2xl border border-emerald-200/90 bg-emerald-50/45 p-6 dark:border-emerald-900/40 dark:bg-emerald-950/15">
+                            <div className="compare-right orq-card-lift rounded-2xl border border-emerald-200/90 bg-emerald-50/45 p-6 dark:border-emerald-900/40 dark:bg-emerald-950/15">
                                 <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                                     With Orqiva
                                 </p>
@@ -624,14 +866,14 @@ function LandingPage({ user }) {
                         </h2>
                     </div>
 
-                    <div className="mt-10 grid gap-5 sm:grid-cols-2">
+                    <div className="cap-grid mt-10 grid gap-5 sm:grid-cols-2">
                         {CAPABILITIES.map((cap) => {
                             const Icon = cap.icon;
                             const accent = ACCENT_MAP[cap.accent] || ACCENT_MAP.blue;
                             return (
                                 <div
                                     key={cap.title}
-                                    className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900/70 dark:hover:border-zinc-700"
+                                    className="cap-card orq-card-lift rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900/70 dark:hover:border-zinc-700"
                                 >
                                     <div
                                         className={`flex h-10 w-10 items-center justify-center rounded-xl ${accent.iconBg}`}
@@ -652,7 +894,7 @@ function LandingPage({ user }) {
 
                 {/* Warm Closing CTA */}
                 <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-                    <div className="rounded-3xl border border-zinc-200 bg-white px-6 py-12 text-center shadow-sm sm:px-12 dark:border-zinc-800 dark:bg-zinc-900/80">
+                    <div className="cta-card rounded-3xl border border-zinc-200 bg-white px-6 py-12 text-center shadow-sm sm:px-12 dark:border-zinc-800 dark:bg-zinc-900/80">
                         <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-700 dark:text-blue-300">
                             <ShieldCheck className="h-3.5 w-3.5" />
                             Self-hostable · Multi-tenant · Ready to build
@@ -666,15 +908,15 @@ function LandingPage({ user }) {
                         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                             <Link
                                 to={user ? "/dashboard" : "/register"}
-                                className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500"
+                                className="orq-press orq-arrow-group inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white shadow-sm hover:bg-blue-500"
                             >
                                 {user ? "Open Dashboard" : "Create free account"}
-                                <ArrowRight className="h-4 w-4" />
+                                <ArrowRight className="orq-arrow h-4 w-4" />
                             </Link>
                             {!user && (
                                 <Link
                                     to="/login"
-                                    className="inline-flex h-11 items-center rounded-xl border border-zinc-300 bg-white px-6 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                    className="orq-press inline-flex h-11 items-center rounded-xl border border-zinc-300 bg-white px-6 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
                                 >
                                     Sign in
                                 </Link>

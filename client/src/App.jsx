@@ -1,3 +1,4 @@
+import AnimatedNumber from "./components/AnimatedNumber";
 import { useCallback, useEffect, useState } from "react";
 import {
     Navigate,
@@ -93,14 +94,14 @@ function LogoutConfirmModal({ open, onCancel, onConfirm }) {
 
     return (
         <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+            className="orq-backdrop-in fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
             onClick={onCancel}
             role="dialog"
             aria-modal="true"
             aria-labelledby="logout-modal-title"
         >
             <div
-                className="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+                className="orq-modal-in w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="flex items-start justify-between gap-4">
@@ -111,7 +112,7 @@ function LogoutConfirmModal({ open, onCancel, onConfirm }) {
                         type="button"
                         onClick={onCancel}
                         aria-label="Close dialog"
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white"
+                        className="orq-press inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white"
                     >
                         <X className="h-4 w-4" />
                     </button>
@@ -131,14 +132,14 @@ function LogoutConfirmModal({ open, onCancel, onConfirm }) {
                     <button
                         type="button"
                         onClick={onCancel}
-                        className="cursor-pointer rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                        className="orq-press cursor-pointer rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                     >
                         Cancel
                     </button>
                     <button
                         type="button"
                         onClick={onConfirm}
-                        className="cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500"
+                        className="orq-press cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500"
                     >
                         Log out
                     </button>
@@ -248,7 +249,7 @@ function DashboardView({ user, isNewUser, stats, loading, error, onNavigate }) {
                     <button
                         type="button"
                         onClick={() => onNavigate("/executions")}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                        className="orq-press inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                     >
                         <Activity className="h-4 w-4" />
                         View Logs
@@ -256,7 +257,7 @@ function DashboardView({ user, isNewUser, stats, loading, error, onNavigate }) {
                     <button
                         type="button"
                         onClick={() => onNavigate("/workflows")}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                        className="orq-press inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-blue-500"
                     >
                         <Plus className="h-4 w-4" />
                         New Workflow
@@ -270,7 +271,7 @@ function DashboardView({ user, isNewUser, stats, loading, error, onNavigate }) {
                     {[1, 2, 3, 4, 5].map((item) => (
                         <div
                             key={item}
-                            className="h-28 animate-pulse rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900/60"
+                            className="orq-shimmer h-28 rounded-xl border border-zinc-200 dark:border-zinc-800"
                         />
                     ))}
                 </div>
@@ -278,7 +279,7 @@ function DashboardView({ user, isNewUser, stats, loading, error, onNavigate }) {
 
             {/* Error State */}
             {error && (
-                <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+                <div className="orq-modal-in rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
                     {error}
                 </div>
             )}
@@ -287,12 +288,13 @@ function DashboardView({ user, isNewUser, stats, loading, error, onNavigate }) {
             {stats && (
                 <>
                     <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                        {kpiCards.map((card) => {
+                        {kpiCards.map((card, idx) => {
                             const Icon = card.icon;
                             return (
                                 <div
                                     key={card.title}
-                                    className="rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700"
+                                    style={{ "--stagger-i": idx }}
+                                    className="orq-stagger orq-card-lift rounded-xl border border-zinc-200 bg-white p-5 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700"
                                 >
                                     <div className="flex items-center justify-between">
                                         <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
@@ -301,7 +303,7 @@ function DashboardView({ user, isNewUser, stats, loading, error, onNavigate }) {
                                         <Icon className={`h-4 w-4 ${card.tone}`} />
                                     </div>
                                     <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-white">
-                                        {card.value}
+                                        <AnimatedNumber value={card.value} />
                                     </p>
                                     <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
                                         {card.meta}
@@ -313,13 +315,16 @@ function DashboardView({ user, isNewUser, stats, loading, error, onNavigate }) {
 
                     {/* Engine Status + Quick Actions */}
                     <section className="grid gap-4 lg:grid-cols-3">
-                        <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900/60">
+                        <div
+                            style={{ "--stagger-i": 2 }}
+                            className="orq-stagger rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900/60"
+                        >
                             <div className="flex items-center justify-between">
                                 <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
                                     System Status
                                 </h2>
                                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
                                     Operational
                                 </span>
                             </div>
@@ -332,7 +337,7 @@ function DashboardView({ user, isNewUser, stats, loading, error, onNavigate }) {
                                 <div className="flex items-center justify-between border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
                                     <span className="text-zinc-500 dark:text-zinc-400">Success Rate</span>
                                     <span className="font-mono font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
-                                        {successRate !== null ? `${successRate}%` : "—"}
+                                        <AnimatedNumber value={successRate} suffix="%" />
                                     </span>
                                 </div>
                                 <div className="flex items-center justify-between">
@@ -343,14 +348,15 @@ function DashboardView({ user, isNewUser, stats, loading, error, onNavigate }) {
                         </div>
 
                         <div className="grid gap-3 sm:grid-cols-2 lg:col-span-2">
-                            {quickActions.map((action) => {
+                            {quickActions.map((action, idx) => {
                                 const Icon = action.icon;
                                 return (
                                     <button
                                         key={action.path}
                                         type="button"
+                                        style={{ "--stagger-i": idx + 3 }}
                                         onClick={() => onNavigate(action.path)}
-                                        className="group flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-4 text-left transition hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
+                                        className="orq-stagger orq-card-lift orq-press orq-arrow-group group flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-4 text-left hover:border-blue-500/40 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-blue-500/40 dark:hover:bg-zinc-900"
                                     >
                                         <div className="flex items-start gap-3">
                                             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
@@ -365,7 +371,7 @@ function DashboardView({ user, isNewUser, stats, loading, error, onNavigate }) {
                                                 </p>
                                             </div>
                                         </div>
-                                        <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-zinc-400 transition group-hover:translate-x-0.5 group-hover:text-zinc-900 dark:group-hover:text-white" />
+                                        <ArrowRight className="orq-arrow mt-1 h-4 w-4 shrink-0 text-zinc-400 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
                                     </button>
                                 );
                             })}
@@ -559,7 +565,7 @@ function App() {
                                     title={collapsed ? item.label : undefined}
                                     aria-label={collapsed ? item.label : undefined}
                                     onClick={() => handleNavigate(item.path)}
-                                    className={`cursor-pointer rounded-lg text-sm font-medium transition ${
+                                    className={`orq-press cursor-pointer rounded-lg text-sm font-medium ${
                                         collapsed
                                             ? "flex h-10 w-10 items-center justify-center"
                                             : "flex w-full items-center gap-3 px-3 py-2.5"
@@ -592,7 +598,7 @@ function App() {
             {/* Mobile Drawer Overlay */}
             {mobileMenuOpen && (
                 <div
-                    className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] md:hidden"
+                    className="orq-backdrop-in fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] md:hidden"
                     onClick={() => setMobileMenuOpen(false)}
                 />
             )}
@@ -610,7 +616,7 @@ function App() {
                             type="button"
                             onClick={() => setMobileMenuOpen(false)}
                             aria-label="Close navigation menu"
-                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 dark:hover:bg-zinc-800 dark:hover:text-white"
+                            className="orq-press inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 dark:hover:bg-zinc-800 dark:hover:text-white"
                         >
                             <X className="h-4 w-4" />
                         </button>
@@ -636,7 +642,7 @@ function App() {
                     <button
                         type="button"
                         onClick={requestLogout}
-                        className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-700 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-600 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-red-400"
+                        className="orq-press mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-700 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-600 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-red-400"
                     >
                         <LogOut className="h-3.5 w-3.5" />
                         Log out
@@ -662,7 +668,7 @@ function App() {
                                 onClick={() => setSidebarCollapsed(false)}
                                 aria-label="Expand sidebar"
                                 title="Expand sidebar"
-                                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
+                                className="orq-press flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
                             >
                                 <PanelLeftOpen className="h-[18px] w-[18px]" />
                             </button>
@@ -674,7 +680,7 @@ function App() {
                                     onClick={() => setSidebarCollapsed(true)}
                                     aria-label="Collapse sidebar"
                                     title="Collapse sidebar"
-                                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
+                                    className="orq-press inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
                                 >
                                     <PanelLeftClose className="h-4 w-4" />
                                 </button>
@@ -718,7 +724,7 @@ function App() {
                         onClick={requestLogout}
                         title={sidebarCollapsed ? "Log out" : undefined}
                         aria-label="Log out"
-                        className={`cursor-pointer rounded-lg border border-zinc-200 text-xs font-medium text-zinc-700 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-600 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-red-400 ${
+                        className={`orq-press cursor-pointer rounded-lg border border-zinc-200 text-xs font-medium text-zinc-700 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-600 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-red-400 ${
                             sidebarCollapsed
                                 ? "flex h-10 w-10 items-center justify-center"
                                 : "mt-3 flex w-full items-center justify-center gap-2 px-3 py-2"
@@ -749,7 +755,7 @@ function App() {
                             type="button"
                             onClick={() => setMobileMenuOpen(true)}
                             aria-label="Open navigation menu"
-                            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-100 md:hidden dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                            className="orq-press inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-100 md:hidden dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
                         >
                             <Menu className="h-4 w-4" />
                         </button>
@@ -772,31 +778,33 @@ function App() {
                 </header>
 
                 <main className="p-5 sm:p-8">
-                    <Routes>
-                        <Route
-                            path="/"
-                            element={
-                                <DashboardView
-                                    user={user}
-                                    isNewUser={isNewUser}
-                                    stats={stats}
-                                    loading={loading}
-                                    error={error}
-                                    onNavigate={handleNavigate}
-                                />
-                            }
-                        />
-                        <Route path="/dashboard" element={<Navigate to="/" replace />} />
-                        <Route path="/workspaces" element={<WorkspacesPage />} />
-                        <Route path="/workflows" element={<WorkflowsPage />} />
-                        <Route path="/executions" element={<ExecutionsPage />} />
-                        <Route path="/integrations" element={<IntegrationsPage />} />
-                        <Route
-                            path="/settings"
-                            element={<SettingsPage user={user} onUserUpdated={setUser} />}
-                        />
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
+                    <div key={location.pathname} className="orq-page-in">
+                        <Routes>
+                            <Route
+                                path="/"
+                                element={
+                                    <DashboardView
+                                        user={user}
+                                        isNewUser={isNewUser}
+                                        stats={stats}
+                                        loading={loading}
+                                        error={error}
+                                        onNavigate={handleNavigate}
+                                    />
+                                }
+                            />
+                            <Route path="/dashboard" element={<Navigate to="/" replace />} />
+                            <Route path="/workspaces" element={<WorkspacesPage />} />
+                            <Route path="/workflows" element={<WorkflowsPage />} />
+                            <Route path="/executions" element={<ExecutionsPage />} />
+                            <Route path="/integrations" element={<IntegrationsPage />} />
+                            <Route
+                                path="/settings"
+                                element={<SettingsPage user={user} onUserUpdated={setUser} />}
+                            />
+                            <Route path="*" element={<Navigate to="/" replace />} />
+                        </Routes>
+                    </div>
                 </main>
             </div>
         </div>

@@ -238,12 +238,12 @@ function WorkspacesPage() {
                         value={newWorkspaceName}
                         onChange={(e) => setNewWorkspaceName(e.target.value)}
                         placeholder="New workspace name..."
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-950 placeholder-zinc-400 transition focus:border-zinc-900 focus:outline-none sm:w-56 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder-zinc-500 dark:focus:border-zinc-500"
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-950 placeholder-zinc-400 transition focus:border-blue-500 focus:outline-none sm:w-56 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder-zinc-500 dark:focus:border-blue-500"
                     />
                     <button
                         type="submit"
                         disabled={creating}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                        className="orq-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-blue-500 disabled:opacity-50"
                     >
                         <Plus className="h-4 w-4" />
                         {creating ? "Creating..." : "Create"}
@@ -253,22 +253,25 @@ function WorkspacesPage() {
 
             {/* Feedback Banners */}
             {error && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+                <div className="orq-modal-in flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{error}</span>
                 </div>
             )}
 
             {success && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-400">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                <div className="orq-modal-in flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-400">
+                    <CheckCircle2 className="orq-success-pop mt-0.5 h-4 w-4 shrink-0" />
                     <span>{success}</span>
                 </div>
             )}
 
             {/* Summary Strip */}
             <section className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+                <div
+                    style={{ "--stagger-i": 0 }}
+                    className="orq-stagger orq-card-lift rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60"
+                >
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                             Total Workspaces
@@ -283,7 +286,10 @@ function WorkspacesPage() {
                     </p>
                 </div>
 
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+                <div
+                    style={{ "--stagger-i": 1 }}
+                    className="orq-stagger orq-card-lift rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60"
+                >
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                             Team Seats
@@ -298,7 +304,10 @@ function WorkspacesPage() {
                     </p>
                 </div>
 
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+                <div
+                    style={{ "--stagger-i": 2 }}
+                    className="orq-stagger orq-card-lift rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60"
+                >
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                             Selected Access
@@ -335,7 +344,7 @@ function WorkspacesPage() {
                             {[1, 2].map((n) => (
                                 <div
                                     key={n}
-                                    className="h-16 animate-pulse rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
+                                    className="orq-shimmer h-16 rounded-lg border border-zinc-200 dark:border-zinc-800"
                                 />
                             ))}
                         </div>
@@ -351,7 +360,7 @@ function WorkspacesPage() {
                         </div>
                     ) : (
                         <div className="mt-4 space-y-2.5">
-                            {workspaces.map((ws) => {
+                            {workspaces.map((ws, idx) => {
                                 const isSelected =
                                     String(ws.workspace_id) === String(selectedWorkspaceId);
 
@@ -359,8 +368,9 @@ function WorkspacesPage() {
                                     <button
                                         key={ws.workspace_id}
                                         type="button"
+                                        style={{ "--stagger-i": idx }}
                                         onClick={() => setSelectedWorkspaceId(ws.workspace_id)}
-                                        className={`w-full cursor-pointer rounded-xl border p-3.5 text-left transition ${
+                                        className={`orq-stagger orq-card-lift orq-press w-full cursor-pointer rounded-xl border p-3.5 text-left ${
                                             isSelected
                                                 ? "border-blue-500/60 bg-blue-500/[0.06] ring-1 ring-blue-500/20 dark:border-blue-500/50 dark:bg-blue-500/10"
                                                 : "border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-zinc-100/70 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
@@ -369,7 +379,7 @@ function WorkspacesPage() {
                                         <div className="flex items-center justify-between gap-2">
                                             <div className="flex min-w-0 items-center gap-2.5">
                                                 <div
-                                                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${
+                                                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
                                                         isSelected
                                                             ? "bg-blue-600 text-white"
                                                             : "border border-zinc-200 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
@@ -403,7 +413,7 @@ function WorkspacesPage() {
 
                 {/* Right: Selected Workspace Members */}
                 <section className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-5 lg:col-span-7 dark:border-zinc-800 dark:bg-zinc-900/60">
-                    <div>
+                    <div key={selectedWorkspaceId || "none"} className="orq-modal-in">
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3.5 dark:border-zinc-800">
                             <div>
                                 <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
@@ -436,12 +446,12 @@ function WorkspacesPage() {
                                             value={inviteEmail}
                                             onChange={(e) => setInviteEmail(e.target.value)}
                                             placeholder="Add registered user by email..."
-                                            className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 placeholder-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-zinc-500"
+                                            className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 placeholder-zinc-400 focus:border-blue-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-blue-500"
                                         />
                                         <select
                                             value={inviteRole}
                                             onChange={(e) => setInviteRole(e.target.value)}
-                                            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500"
+                                            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-blue-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-blue-500"
                                         >
                                             <option value="member">Member</option>
                                             <option value="admin">Admin</option>
@@ -449,7 +459,7 @@ function WorkspacesPage() {
                                         <button
                                             type="submit"
                                             disabled={inviting}
-                                            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                                            className="orq-press inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
                                         >
                                             <UserPlus className="h-4 w-4" />
                                             {inviting ? "Adding..." : "Add"}
@@ -463,16 +473,17 @@ function WorkspacesPage() {
                                         {[1, 2].map((n) => (
                                             <div
                                                 key={n}
-                                                className="h-14 animate-pulse rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
+                                                className="orq-shimmer h-14 rounded-lg border border-zinc-200 dark:border-zinc-800"
                                             />
                                         ))}
                                     </div>
                                 ) : (
                                     <div className="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-                                        {members.map((member) => (
+                                        {members.map((member, idx) => (
                                             <div
                                                 key={member.membership_id}
-                                                className="flex flex-col justify-between gap-3 bg-white px-4 py-3.5 first:rounded-t-xl last:rounded-b-xl sm:flex-row sm:items-center dark:bg-zinc-950/50"
+                                                style={{ "--stagger-i": idx }}
+                                                className="orq-stagger flex flex-col justify-between gap-3 bg-white px-4 py-3.5 first:rounded-t-xl last:rounded-b-xl sm:flex-row sm:items-center dark:bg-zinc-950/50"
                                             >
                                                 <div className="flex items-center gap-3">
                                                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
@@ -503,7 +514,7 @@ function WorkspacesPage() {
                                                                     e.target.value
                                                                 )
                                                             }
-                                                            className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                                                            className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                                                         >
                                                             <option value="member">Member</option>
                                                             <option value="admin">Admin</option>
@@ -519,7 +530,7 @@ function WorkspacesPage() {
                                                                 handleRemoveMember(member.user_id)
                                                             }
                                                             title="Remove member"
-                                                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-red-500/30 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-500/10 dark:text-red-400"
+                                                            className="orq-press inline-flex cursor-pointer items-center gap-1 rounded-lg border border-red-500/30 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-500/10 dark:text-red-400"
                                                         >
                                                             <Trash2 className="h-3.5 w-3.5" />
                                                             Remove

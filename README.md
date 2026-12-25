@@ -18,7 +18,7 @@ A full-stack, multi-tenant **visual workflow automation platform** built with Re
 
 | Layer | Technologies |
 | --- | --- |
-| **Frontend** | React 19, Vite 8, Tailwind CSS v4, React Router, Lucide React, `@xyflow/react` |
+| **Frontend** | React 19, Vite 8, Tailwind CSS v4, React Router, Lucide React, `@xyflow/react`, GSAP |
 | **Backend** | Node.js (ESM), Express 5, Zod, `pg`, `bcrypt`, `jsonwebtoken`, `nodemailer`, `node-cron` |
 | **Queue & Realtime** | Redis (`ioredis`), BullMQ workers, Server-Sent Events (SSE) via Redis Pub/Sub |
 | **Database** | PostgreSQL (`database/schema.sql` + SQL migrations) |

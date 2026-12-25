@@ -17,14 +17,12 @@ function LegalLayout({ activeTab, title, subtitle, summary, sections }) {
                     <div className="flex items-center gap-3">
                         <Link
                             to="/"
-                            className="flex items-center gap-2 focus:outline-none"
+                            className="flex items-center focus:outline-none"
                             aria-label="Orqiva Home"
                         >
-                            <OrqivaLogo size={24} />
-                            <span className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-white">
-                                Orqiva
-                            </span>
+                            <OrqivaLogo size="sm" />
                         </Link>
+
 
                         <span className="text-zinc-300 dark:text-zinc-700">/</span>
 

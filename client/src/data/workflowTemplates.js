@@ -123,7 +123,7 @@ export const WORKFLOW_TEMPLATES = [
             {
                 id: "tpl_lead_compare",
                 node_type: "condition",
-                subtype: "comparison",
+                subtype: "if_else",
                 node_name: "Budget > $5,000?",
                 description: "Prioritize high-value accounts for instant outreach.",
                 config: {
