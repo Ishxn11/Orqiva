@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
     Activity,
     AlertCircle,
     CheckCircle2,
     Clock,
+    ExternalLink,
     Layers,
+    Loader2,
     Radio,
     RefreshCw,
+    RotateCcw,
     Terminal,
     XCircle
 } from "lucide-react";
@@ -15,7 +18,8 @@ import {
     getRunDetails,
     getRuns,
     getWorkflows,
-    getWorkspaces
+    getWorkspaces,
+    runWorkflow
 } from "../services/api";
 
 const RAW_API_URL = (
@@ -94,6 +98,7 @@ function StatusPill({ status }) {
 }
 
 function ExecutionsPage() {
+    const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const initialRunId = searchParams.get("runId");
 
@@ -109,8 +114,10 @@ function ExecutionsPage() {
 
     const [loadingRuns, setLoadingRuns] = useState(true);
     const [loadingLogs, setLoadingLogs] = useState(false);
+    const [replaying, setReplaying] = useState(false);
     const [streamStatus, setStreamStatus] = useState("connecting");
     const [error, setError] = useState("");
+    const [notice, setNotice] = useState("");
 
     const selectedRunIdRef = useRef(selectedRunId);
     const loadRunsRef = useRef(null);
@@ -118,6 +125,12 @@ function ExecutionsPage() {
     useEffect(() => {
         selectedRunIdRef.current = selectedRunId;
     }, [selectedRunId]);
+
+    useEffect(() => {
+        if (!notice) return undefined;
+        const t = setTimeout(() => setNotice(""), 4000);
+        return () => clearTimeout(t);
+    }, [notice]);
 
     useEffect(() => {
         async function loadWorkspaces() {
@@ -413,6 +426,40 @@ function ExecutionsPage() {
         };
     }, [selectedWorkspaceId]);
 
+    async function handleReplayRun() {
+        const currentRun = runDetails?.run;
+        if (!currentRun?.workflow_id || replaying) return;
+
+        setReplaying(true);
+        setError("");
+        setNotice("");
+
+        try {
+            const payload =
+                currentRun.trigger_payload && typeof currentRun.trigger_payload === "object"
+                    ? currentRun.trigger_payload
+                    : {};
+
+            const res = await runWorkflow(currentRun.workflow_id, payload);
+            const newRunId = res?.run?.run_id || res?.runId || res?.run_id;
+
+            await loadRuns({ silent: true });
+
+            if (newRunId) {
+                setSelectedRunId(String(newRunId));
+                setNotice(
+                    `Replayed "${currentRun.workflow_name}" as Run #${newRunId}.`
+                );
+            } else {
+                setNotice(`Replayed "${currentRun.workflow_name}".`);
+            }
+        } catch (err) {
+            setError(err.message || "Failed to replay workflow run.");
+        } finally {
+            setReplaying(false);
+        }
+    }
+
     const streamBadge =
         streamStatus === "live"
             ? {
@@ -437,6 +484,35 @@ function ExecutionsPage() {
         (r) => r.status === "running" || r.status === "queued"
     ).length;
 
+    const kpiItems = [
+        {
+            label: "Visible Runs",
+            value: runs.length,
+            icon: Layers,
+            tone: "text-blue-600 dark:text-blue-400"
+        },
+        {
+            label: "Completed",
+            value: completedCount,
+            icon: CheckCircle2,
+            tone: "text-emerald-600 dark:text-emerald-400"
+        },
+        {
+            label: "Failed",
+            value: failedCount,
+            icon: XCircle,
+            tone: "text-red-600 dark:text-red-400"
+        },
+        {
+            label: "In Progress",
+            value: activeCount,
+            icon: Activity,
+            tone: "text-amber-600 dark:text-amber-400"
+        }
+    ];
+
+    const isSelectedFailed = runDetails?.run?.status === "failed";
+
     return (
         <div className="mx-auto max-w-6xl space-y-6">
             {/* Header */}
@@ -449,7 +525,7 @@ function ExecutionsPage() {
                         Execution History
                     </h1>
                     <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">
-                        Inspect queued jobs, trigger payloads, and live node-by-node execution output.
+                        Inspect queued jobs, trigger payloads, replay runs, and watch live step output.
                     </p>
                 </div>
 
@@ -465,7 +541,7 @@ function ExecutionsPage() {
                     <button
                         type="button"
                         onClick={() => loadRuns()}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                        className="orq-press inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                     >
                         <RefreshCw className="h-4 w-4" />
                         Refresh
@@ -474,61 +550,41 @@ function ExecutionsPage() {
             </header>
 
             {error && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+                <div className="orq-modal-in flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{error}</span>
                 </div>
             )}
 
+            {notice && (
+                <div className="orq-modal-in flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-400">
+                    <CheckCircle2 className="orq-success-pop mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{notice}</span>
+                </div>
+            )}
+
             {/* Summary Strip */}
             <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                            Visible Runs
-                        </span>
-                        <Layers className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                    </div>
-                    <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-white">
-                        {runs.length}
-                    </p>
-                </div>
-
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                            Completed
-                        </span>
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                    </div>
-                    <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-white">
-                        {completedCount}
-                    </p>
-                </div>
-
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                            Failed
-                        </span>
-                        <XCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
-                    </div>
-                    <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-white">
-                        {failedCount}
-                    </p>
-                </div>
-
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                            In Progress
-                        </span>
-                        <Activity className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                    </div>
-                    <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-white">
-                        {activeCount}
-                    </p>
-                </div>
+                {kpiItems.map((item, idx) => {
+                    const Icon = item.icon;
+                    return (
+                        <div
+                            key={item.label}
+                            style={{ "--stagger-i": idx }}
+                            className="orq-stagger orq-card-lift rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60"
+                        >
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                                    {item.label}
+                                </span>
+                                <Icon className={`h-4 w-4 ${item.tone}`} />
+                            </div>
+                            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-white">
+                                {item.value}
+                            </p>
+                        </div>
+                    );
+                })}
             </section>
 
             {/* Filters Bar */}
@@ -543,7 +599,7 @@ function ExecutionsPage() {
                             setSelectedWorkspaceId(e.target.value);
                             setWorkflowFilter("");
                         }}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500"
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-blue-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-blue-500"
                     >
                         {workspaces.map((ws) => (
                             <option key={ws.workspace_id} value={ws.workspace_id}>
@@ -560,7 +616,7 @@ function ExecutionsPage() {
                     <select
                         value={workflowFilter}
                         onChange={(e) => setWorkflowFilter(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500"
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-blue-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-blue-500"
                     >
                         <option value="">All Workflows</option>
                         {workflows.map((wf) => (
@@ -578,7 +634,7 @@ function ExecutionsPage() {
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500"
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-blue-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-blue-500"
                     >
                         <option value="all">All Statuses</option>
                         <option value="completed">Completed</option>
@@ -608,7 +664,7 @@ function ExecutionsPage() {
                             {[1, 2, 3].map((n) => (
                                 <div
                                     key={n}
-                                    className="h-20 animate-pulse rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
+                                    className="orq-shimmer h-20 rounded-lg border border-zinc-200 dark:border-zinc-800"
                                 />
                             ))}
                         </div>
@@ -619,12 +675,12 @@ function ExecutionsPage() {
                                 No executions recorded
                             </p>
                             <p className="mt-1 text-xs text-zinc-500">
-                                Open any workflow and click Run Now to inspect live logs here.
+                                Open any workflow and click Run to inspect live logs here.
                             </p>
                         </div>
                     ) : (
                         <div className="mt-4 max-h-[620px] space-y-2.5 overflow-y-auto pr-1">
-                            {runs.map((run) => {
+                            {runs.map((run, idx) => {
                                 const isSelected =
                                     String(run.run_id) === String(selectedRunId);
 
@@ -632,8 +688,9 @@ function ExecutionsPage() {
                                     <button
                                         key={run.run_id}
                                         type="button"
+                                        style={{ "--stagger-i": idx }}
                                         onClick={() => setSelectedRunId(String(run.run_id))}
-                                        className={`w-full cursor-pointer rounded-xl border p-3.5 text-left transition ${
+                                        className={`orq-stagger orq-press w-full cursor-pointer rounded-xl border p-3.5 text-left ${
                                             isSelected
                                                 ? "border-blue-500/60 bg-blue-500/[0.06] ring-1 ring-blue-500/20 dark:border-blue-500/50 dark:bg-blue-500/10"
                                                 : "border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-zinc-100/70 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
@@ -670,20 +727,66 @@ function ExecutionsPage() {
 
                 {/* Right: Execution Log Inspector */}
                 <section className="rounded-xl border border-zinc-200 bg-white p-5 lg:col-span-7 dark:border-zinc-800 dark:bg-zinc-900/60">
-                    <div className="flex items-center justify-between border-b border-zinc-200 pb-3.5 dark:border-zinc-800">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3.5 dark:border-zinc-800">
                         <div className="flex items-center gap-2">
                             <Terminal className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
                             <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
                                 Execution Log Inspector
                             </h2>
                         </div>
-                        {runDetails?.run && <StatusPill status={runDetails.run.status} />}
+
+                        {runDetails?.run && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <StatusPill status={runDetails.run.status} />
+
+                                {runDetails.run.workflow_id && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            disabled={replaying}
+                                            onClick={handleReplayRun}
+                                            className={`orq-press inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
+                                                isSelectedFailed
+                                                    ? "bg-blue-600 text-white hover:bg-blue-500"
+                                                    : "border border-zinc-200 bg-zinc-50 text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                                            }`}
+                                        >
+                                            {replaying ? (
+                                                <>
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                    Replaying…
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <RotateCcw className="h-3.5 w-3.5" />
+                                                    {isSelectedFailed ? "Retry Run" : "Replay Run"}
+                                                </>
+                                            )}
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                navigate(
+                                                    `/workflows/${runDetails.run.workflow_id}/edit`
+                                                )
+                                            }
+                                            title="Open workflow canvas"
+                                            className="orq-press inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                                        >
+                                            <ExternalLink className="h-3.5 w-3.5" />
+                                            Canvas
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     {loadingLogs ? (
                         <div className="mt-4 space-y-3">
-                            <div className="h-28 animate-pulse rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900" />
-                            <div className="h-24 animate-pulse rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900" />
+                            <div className="orq-shimmer h-28 rounded-xl border border-zinc-200 dark:border-zinc-800" />
+                            <div className="orq-shimmer h-24 rounded-xl border border-zinc-200 dark:border-zinc-800" />
                         </div>
                     ) : !runDetails?.run ? (
                         <div className="mt-6 rounded-xl border border-dashed border-zinc-300 p-10 text-center dark:border-zinc-800">
@@ -696,7 +799,7 @@ function ExecutionsPage() {
                             </p>
                         </div>
                     ) : (
-                        <div className="mt-4 space-y-5">
+                        <div key={runDetails.run.run_id} className="orq-modal-in mt-4 space-y-5">
                             {/* Run Metadata & Trigger Payload */}
                             <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950/70">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -744,7 +847,11 @@ function ExecutionsPage() {
                                         const subtype = log.output?.subtype || "node";
 
                                         return (
-                                            <div key={log.log_id} className="relative">
+                                            <div
+                                                key={log.log_id}
+                                                style={{ "--stagger-i": index }}
+                                                className="orq-stagger relative"
+                                            >
                                                 <div
                                                     className={`rounded-xl border p-4 ${
                                                         isFailed
@@ -757,7 +864,7 @@ function ExecutionsPage() {
                                                             {isFailed ? (
                                                                 <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
                                                             ) : (
-                                                                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                                                <CheckCircle2 className="orq-success-pop h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                                                             )}
                                                             <span className="text-sm font-semibold text-zinc-950 dark:text-white">
                                                                 {index + 1}. {nodeName}

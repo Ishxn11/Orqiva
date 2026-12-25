@@ -31,6 +31,7 @@ import {
 } from "./services/authService";
 import OrqivaLogo from "./components/OrqivaLogo";
 import ThemeToggle from "./components/ThemeToggle";
+import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import WorkspacesPage from "./pages/WorkspacesPage";
@@ -383,7 +384,6 @@ function App() {
     const [user, setUser] = useState(null);
     const [isNewUser, setIsNewUser] = useState(false);
     const [authChecking, setAuthChecking] = useState(true);
-    const [authView, setAuthView] = useState("login");
 
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -399,7 +399,6 @@ function App() {
         setUser(null);
         setIsNewUser(false);
         setStats(null);
-        setAuthView("login");
         setMobileMenuOpen(false);
         navigate("/");
     }, [navigate]);
@@ -479,26 +478,37 @@ function App() {
     }
 
     if (!user) {
-        if (authView === "register") {
-            return (
-                <RegisterPage
-                    onAuthSuccess={(loggedInUser, options) => {
-                        setIsNewUser(options?.isNewUser ?? true);
-                        setUser(loggedInUser);
-                    }}
-                    onSwitchToLogin={() => setAuthView("login")}
-                />
-            );
-        }
-
         return (
-            <LoginPage
-                onAuthSuccess={(loggedInUser, options) => {
-                    setIsNewUser(Boolean(options?.isNewUser));
-                    setUser(loggedInUser);
-                }}
-                onSwitchToRegister={() => setAuthView("register")}
-            />
+            <Routes>
+                <Route path="/" element={<LandingPage user={null} />} />
+                <Route
+                    path="/login"
+                    element={
+                        <LoginPage
+                            onAuthSuccess={(loggedInUser, options) => {
+                                setIsNewUser(Boolean(options?.isNewUser));
+                                setUser(loggedInUser);
+                                navigate("/", { replace: true });
+                            }}
+                            onSwitchToRegister={() => navigate("/register")}
+                        />
+                    }
+                />
+                <Route
+                    path="/register"
+                    element={
+                        <RegisterPage
+                            onAuthSuccess={(loggedInUser, options) => {
+                                setIsNewUser(options?.isNewUser ?? true);
+                                setUser(loggedInUser);
+                                navigate("/", { replace: true });
+                            }}
+                            onSwitchToLogin={() => navigate("/login")}
+                        />
+                    }
+                />
+                <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
         );
     }
 
@@ -776,6 +786,7 @@ function App() {
                                 />
                             }
                         />
+                        <Route path="/dashboard" element={<Navigate to="/" replace />} />
                         <Route path="/workspaces" element={<WorkspacesPage />} />
                         <Route path="/workflows" element={<WorkflowsPage />} />
                         <Route path="/executions" element={<ExecutionsPage />} />

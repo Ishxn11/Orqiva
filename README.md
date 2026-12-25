@@ -1,117 +1,43 @@
-# Orqiva — Visual Workflow Automation Platform
+# Orqiva
 
-[[https://github.com/Ishxn11/Orqiva/actions/workflows/ci.yml/badge.svg]](https://github.com/Ishxn11/Orqiva/actions/workflows/ci.yml)
+A full-stack, multi-tenant **visual workflow automation platform** built with React 19, Express 5, PostgreSQL, and Redis/BullMQ. Design branching DAG workflows on an interactive canvas, trigger them via webhooks, cron schedules, or manual payloads, and watch step-by-step execution output stream live.
 
-**Orqiva** is a full-stack, multi-tenant visual workflow automation platform (similar to n8n / Zapier) built with React, Express, PostgreSQL, Redis, and BullMQ. Teams can design acyclic node graphs visually, encrypt third-party credentials per workspace, run workflows asynchronously across distributed workers, and watch node-by-node execution logs stream in real time.
+> Want the full system diagram, data flow, and security architecture? Read **[ARCHITECTURE.md](./ARCHITECTURE.md)**.
 
-## Architecture
-
-```mermaid
-flowchart LR
-    UI["React 19 + React Flow Client"] -->|REST & Authenticated SSE| API["Express 5 API Server"]
-    API -->|Parameterized SQL| PG[("PostgreSQL")]
-    API -->|Enqueue Jobs| REDIS[("Redis")]
-    REDIS -->|BullMQ Queue| WORKER["BullMQ Worker Pool"]
-    WORKER -->|Runs & Step Logs| PG
-    WORKER -->|Publish Lifecycle Events| REDIS
-    REDIS -->|Workspace Pub/Sub| API
-    WORKER -->|Actions| EXT["Gemini · OpenAI · Slack · Discord · SMTP · HTTP"]
-```
+---
 
 ## Key Features
 
-- **Multi-Tenant Workspaces & RBAC:** `bcrypt` password hashing, `HS256` JWT authentication, and workspace-scoped roles (`owner`, `admin`, `member`) enforced at the middleware and SQL query level.
-- **Visual DAG Workflow Editor:** Drag-and-drop React Flow canvas with DFS cycle detection, 3-state workflow lifecycle (`draft`, `active`, `inactive`), and transactional PostgreSQL saves.
-- **Triggers, Conditions & Actions:**
-  - **Triggers:** Manual Trigger (with JSON test payloads), Public Webhook Receiver (`/api/webhooks/:workflowId`), and `node-cron` Schedule Trigger.
-  - **Conditions:** `if_else` branching (`true` / `false` handles) and `comparison` filters.
-  - **Actions:** **AI Prompt** (Google Gemini & OpenAI with Text or Strict JSON output), Slack, Discord, SMTP Email, HTTP Request (with SSRF localhost blocking), Delay, and Log Message.
-- **Encrypted Workspace Integrations:** Secrets (`api_key`, `webhook_url`, SMTP `pass`) are encrypted at rest using **AES-256-GCM** and masked (`••••1234`) in API responses, with live **Test Connection** verification.
-- **Distributed Queue & Real-Time Streaming:** BullMQ workers (`concurrency: 5`, exponential backoff retries) process runs asynchronously while Redis Pub/Sub + authenticated Server-Sent Events (SSE) stream live status badges and step logs to `/executions`.
-- **Production Hardening & CI:** `helmet`, `express-rate-limit`, Vitest + Supertest integration tests, 5-service Docker Compose stack, and GitHub Actions CI.
+- **Visual DAG Workflow Editor** — React Flow v12 canvas with curved color-coded `True`/`False` branch edges, custom interactive minimap, DFS cycle detection, `Ctrl+S` save, and Light/Dark parity.
+- **1-Click Starter Templates** — Launch pre-wired workflows (*Order Status Router*, *Inbound Lead Qualifier*, *Daily Ops Digest*) straight onto the canvas.
+- **In-Editor Live Run Output & Replay** — Slide-up output drawer inside the canvas plus full execution history, real-time Redis Pub/Sub SSE streaming, and 1-click run replay.
+- **Built-In Nodes** — Manual, Webhook, and Cron Schedule triggers; `If / Else` and Comparison conditions; Gemini & OpenAI AI Prompt, HTTP Request, Slack, Discord, SMTP Email, Delay, and Log actions.
+- **Multi-Tenant Workspaces & RBAC** — Isolated workspaces with `owner`, `admin`, and `member` permissions.
+- **Defense-in-Depth Security** — Salted `bcrypt` passwords, `HS256`-pinned JWT + rotating `HttpOnly` refresh cookies with reuse detection, AES-256-GCM encrypted integration credentials, SSRF network guard, HMAC webhook verification + Redis replay protection, Zod request validation, AI prompt-injection fencing, and security audit logs.
+- **Observability** — Structured `pino` logging, Prometheus `/metrics`, Grafana dashboards, and Bull Board queue inspection.
+
+---
 
 ## Tech Stack
 
 | Layer | Technologies |
-| :--- | :--- |
-| **Frontend** | React 19, Vite 8, Tailwind CSS v4, React Router, `@xyflow/react` (React Flow v12), Lucide Icons |
-| **Backend** | Node.js (ESM), Express 5, `pg` Pool, `jsonwebtoken`, `bcrypt`, `nodemailer`, `node-cron`, `helmet`, `express-rate-limit` |
-| **Data & Queue** | PostgreSQL, Redis, BullMQ, `ioredis` (Queue + Pub/Sub) |
-| **Testing & DevOps** | Vitest, Supertest, Oxlint, Docker Compose, Nginx, GitHub Actions |
+| --- | --- |
+| **Frontend** | React 19, Vite 8, Tailwind CSS v4, React Router, Lucide React, `@xyflow/react` |
+| **Backend** | Node.js (ESM), Express 5, Zod, `pg`, `bcrypt`, `jsonwebtoken`, `nodemailer`, `node-cron` |
+| **Async & Realtime** | Redis (`ioredis`), BullMQ workers, Server-Sent Events (SSE) via Redis Pub/Sub |
+| **Database** | PostgreSQL (`database/schema.sql` + SQL migrations) |
+| **DevOps & Security** | Docker Compose, GitHub Actions CI, Vitest + Supertest, Semgrep, Trivy, OWASP ZAP |
 
-## Quick Start
+---
 
-### Option A: Docker Compose (Recommended)
+## Quick Start (Local Development)
 
-Runs PostgreSQL, Redis, API server, BullMQ worker, and Nginx-served React frontend with one command:
+### Prerequisites
+- Node.js 20+
+- PostgreSQL 15+
+- Redis 7+
 
+### 1. Database Setup
+Create a PostgreSQL database and apply the schema + migrations in `database/`:
 ```bash
-docker compose up --build -d
-```
-
-- **App:** `http://localhost:8080`
-- **API:** `http://localhost:5000`
-- **Scale workers horizontally:** `docker compose up -d --scale worker=3`
-- **Stop stack:** `docker compose down`
-
-### Option B: Local Development
-
-1. **Configure environment files:**
-   - Copy `server/.env.example` → `server/.env` and set your PostgreSQL credentials, `JWT_SECRET`, `ENCRYPTION_KEY` (64 hex chars), and Redis connection.
-   - Copy `client/.env.example` → `client/.env` (`VITE_API_URL=http://localhost:5000`).
-2. **Initialize PostgreSQL:**
-   - Apply `database/schema.sql` followed by `database/migrations/001_add_workflow_status.sql`.
-3. **Install dependencies & start all 3 processes:**
-
-```bash
-# Terminal 1 — API Server (port 5000)
-cd server && npm install && npm run dev
-
-# Terminal 2 — BullMQ Worker
-cd server && npm run worker:dev
-
-# Terminal 3 — React Client (port 5173)
-cd client && npm install && npm run dev
-```
-
-## Testing & Linting
-
-```bash
-# Backend integration tests (Vitest + Supertest)
-cd server && npm test
-
-# Frontend lint & production build
-cd client && npm run lint && npm run build
-```
-
-## Project Structure
-
-```text
-Orqiva/
-├── .github/workflows/ci.yml   # GitHub Actions CI (Postgres + Vitest + Oxlint + Vite)
-├── docker-compose.yml         # 5-service container stack (postgres, redis, api, worker, client)
-├── database/
-│   ├── schema.sql             # 10-table relational + JSONB PostgreSQL schema
-│   └── migrations/            # Incremental SQL migrations
-├── server/
-│   ├── Dockerfile
-│   ├── src/
-│   │   ├── config/            # PostgreSQL pool, Redis, Pub/Sub event bus
-│   │   ├── controllers/       # Auth, workspaces, workflows, runs, SSE stream, integrations
-│   │   ├── engine/            # DAG executor, node executors, AI client, template resolver, cron
-│   │   ├── middleware/        # JWT auth & workspace RBAC guards
-│   │   ├── queues/            # BullMQ workflow queue
-│   │   ├── routes/            # Express 5 API & public webhook routers
-│   │   ├── utils/             # AES-256-GCM crypto, DFS workflow validator, JWT helpers
-│   │   ├── server.js          # HTTP API entrypoint
-│   │   └── worker.js          # Standalone BullMQ worker entrypoint
-│   └── tests/                 # Supertest + Vitest API integration suite
-└── client/
-    ├── Dockerfile
-    ├── nginx.conf             # SPA fallback config
-    └── src/
-        ├── components/        # React Flow node cards, library sidebar, config panel
-        ├── pages/             # Auth, Workspaces, Workflows, Visual Editor, Live Executions, Integrations, Settings
-        ├── services/          # API & auth clients
-        └── utils/             # Node catalog & client-side DAG validator
-```
+psql -U postgres -d your_db -f database/schema.sql

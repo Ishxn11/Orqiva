@@ -1,0 +1,189 @@
+/* ==========================================================================
+   Orqiva Motion System
+   Applies easing, frequency-based timing, origin awareness, staggering,
+   tactile press, interruptible transitions, Doherty shimmers, and peak-end cues.
+   ========================================================================== */
+
+:root {
+    /* Slow in, slow out & follow-through curves */
+    --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    /* Frequency-of-use timing scale */
+    --dur-instant: 120ms; /* high-frequency: nav links, toggles, presses */
+    --dur-fast: 180ms;    /* buttons, cards, hover lifts */
+    --dur-base: 260ms;    /* modals, drawers, popovers */
+    --dur-slow: 400ms;    /* hero/section reveals (stays within Doherty 400ms) */
+}
+
+/* Tactile press (Squash & stretch + Interruptible motion) */
+.orq-press {
+    transition:
+        transform var(--dur-instant) var(--ease-snappy),
+        background-color var(--dur-fast) var(--ease-snappy),
+        border-color var(--dur-fast) var(--ease-snappy),
+        box-shadow var(--dur-fast) var(--ease-snappy);
+    will-change: transform;
+}
+
+.orq-press:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+/* Subtle card lift (Solid drawing + Interruptible motion) */
+.orq-card-lift {
+    transition:
+        transform var(--dur-fast) var(--ease-out-expo),
+        box-shadow var(--dur-fast) var(--ease-out-expo),
+        border-color var(--dur-fast) var(--ease-snappy);
+}
+
+.orq-card-lift:hover {
+    transform: translateY(-2px);
+}
+
+.orq-card-lift:active {
+    transform: translateY(0) scale(0.99);
+}
+
+/* Secondary action: subtle arrow nudge on hover */
+.orq-arrow {
+    transition: transform var(--dur-fast) var(--ease-out-expo);
+}
+
+.orq-arrow-group:hover .orq-arrow {
+    transform: translateX(3px);
+}
+
+/* Origin-aware modal & backdrop */
+@keyframes orq-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes orq-modal-enter {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.orq-backdrop-in {
+    animation: orq-fade-in var(--dur-fast) var(--ease-out-expo) both;
+}
+
+.orq-modal-in {
+    transform-origin: center center;
+    animation: orq-modal-enter var(--dur-base) var(--ease-out-expo) both;
+}
+
+/* Origin-aware dropdown / popover */
+@keyframes orq-popover-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.orq-popover-in {
+    transform-origin: top right;
+    animation: orq-popover-enter var(--dur-fast) var(--ease-out-expo) both;
+}
+
+/* Origin-aware bottom drawer (for in-editor run output & panels) */
+@keyframes orq-drawer-up {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.orq-drawer-up {
+    transform-origin: bottom center;
+    animation: orq-drawer-up var(--dur-base) var(--ease-out-expo) both;
+}
+
+/* Staggered list / grid entrance (use style={{ "--stagger-i": idx }}) */
+@keyframes orq-stagger-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.orq-stagger {
+    animation: orq-stagger-in var(--dur-slow) var(--ease-out-expo) both;
+    animation-delay: calc(min(var(--stagger-i, 0), 8) * 45ms);
+}
+
+/* Peak-end rule: crisp success pop for completed runs / saves */
+@keyframes orq-success-pop {
+    0% {
+        opacity: 0;
+        transform: scale(0.85);
+    }
+    65% {
+        opacity: 1;
+        transform: scale(1.06);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.orq-success-pop {
+    animation: orq-success-pop 340ms var(--ease-spring) both;
+}
+
+/* Doherty threshold (<400ms perceived speed): clean loading shimmer */
+@keyframes orq-shimmer-slide {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+}
+
+.orq-shimmer {
+    background: linear-gradient(
+        90deg,
+        rgba(161, 161, 170, 0.12) 25%,
+        rgba(161, 161, 170, 0.24) 50%,
+        rgba(161, 161, 170, 0.12) 75%
+    );
+    background-size: 200% 100%;
+    animation: orq-shimmer-slide 1.3s ease-in-out infinite;
+}
+
+/* Accessibility: respect OS reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+    .orq-press,
+    .orq-card-lift,
+    .orq-arrow,
+    .orq-backdrop-in,
+    .orq-modal-in,
+    .orq-popover-in,
+    .orq-drawer-up,
+    .orq-stagger,
+    .orq-success-pop,
+    .orq-shimmer {
+        animation: none !important;
+        transition: none !important;
+        transform: none !important;
+    }
+}
