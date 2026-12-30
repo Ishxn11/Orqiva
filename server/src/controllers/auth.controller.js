@@ -1,4 +1,6 @@
+import crypto from "crypto";
 import bcrypt from "bcrypt";
+import nodemailer from "nodemailer";
 import pool from "../config/db.js";
 import { generateToken } from "../utils/jwt.js";
 import { logAuditEvent } from "../utils/auditLogger.js";
@@ -18,10 +20,50 @@ import {
 } from "../utils/refreshTokens.js";
 
 const SALT_ROUNDS = 10;
+const RESET_TOKEN_TTL_MINUTES = 15;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Precomputed dummy hash used when email is not found to equalize response time
 const DUMMY_PASSWORD_HASH =
     "$2b$10$CwTycUXWue0Thq9StjUM0uJ8lK7vY1g9u7W7V3x0y8e7z5n2l3m4K";
+
+async function sendPasswordResetEmail({ to, name, resetUrl }) {
+    const smtpHost = process.env.SMTP_HOST;
+    const smtpPort = Number(process.env.SMTP_PORT || 587);
+    const smtpUser = process.env.SMTP_USER;
+    const smtpPass = process.env.SMTP_PASS;
+    const smtpFrom = process.env.SMTP_FROM || smtpUser || "Orqiva <noreply@orqiva.dev>";
+
+    if (!smtpHost || !smtpUser || !smtpPass) {
+        if (process.env.NODE_ENV !== "production") {
+            console.log(`\n[DEV PASSWORD RESET] ${to} -> ${resetUrl}\n`);
+        } else {
+            console.warn("SMTP is not configured in production; password reset email was not sent.");
+        }
+        return;
+    }
+
+    const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpPort === 465,
+        auth: { user: smtpUser, pass: smtpPass }
+    });
+
+    await transporter.sendMail({
+        from: smtpFrom,
+        to,
+        subject: "Reset your Orqiva password",
+        text: [
+            `Hi ${name || "there"},`,
+            "",
+            "We received a request to reset your Orqiva password.",
+            `Reset your password (expires in ${RESET_TOKEN_TTL_MINUTES} minutes):`,
+            resetUrl,
+            "",
+            "If you didn't request this, you can safely ignore this email."
+        ].join("\n")
+    });
+}
 
 export async function registerUser(req, res) {
     try {
@@ -163,6 +205,150 @@ export async function loginUser(req, res) {
         return res.status(500).json({
             message: "Internal server error while logging in."
         });
+    }
+}
+
+export async function forgotPassword(req, res) {
+    const genericMessage =
+        "If an account exists for that email, a password reset link has been sent.";
+
+    try {
+        const normalizedEmail = String(req.body?.email || "").trim().toLowerCase();
+        if (!normalizedEmail) {
+            return res.status(200).json({ message: genericMessage });
+        }
+
+        const userResult = await pool.query(
+            `SELECT user_id, name, email FROM users WHERE email = $1`,
+            [normalizedEmail]
+        );
+        const user = userResult.rows[0];
+
+        if (user) {
+            const rawToken = crypto.randomBytes(32).toString("hex");
+            const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+            const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60 * 1000);
+            const ipAddress = String(req.ip || "").slice(0, 64) || null;
+
+            // Invalidate any prior unused reset tokens for this user
+            await pool.query(
+                `UPDATE password_reset_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL`,
+                [user.user_id]
+            );
+
+            await pool.query(
+                `
+                    INSERT INTO password_reset_tokens (user_id, token_hash, ip_address, expires_at)
+                    VALUES ($1, $2, $3, $4)
+                `,
+                [user.user_id, tokenHash, ipAddress, expiresAt]
+            );
+
+            const clientUrl = (process.env.CLIENT_URL || "http://localhost:5173").replace(/\/+$/, "");
+            const resetUrl = `${clientUrl}/reset-password?token=${rawToken}`;
+
+            await sendPasswordResetEmail({
+                to: user.email,
+                name: user.name,
+                resetUrl
+            });
+
+            await logAuditEvent({
+                actorUserId: user.user_id,
+                action: "auth.password_reset_requested",
+                resourceType: "user",
+                resourceId: user.user_id,
+                req
+            });
+        }
+
+        return res.status(200).json({ message: genericMessage });
+    } catch (error) {
+        console.error("Error in forgotPassword:", error);
+        return res.status(500).json({
+            message: "Unable to process password reset request right now."
+        });
+    }
+}
+
+export async function resetPassword(req, res) {
+    const client = await pool.connect();
+    try {
+        const { token, newPassword } = req.body || {};
+
+        if (
+            typeof newPassword !== "string" ||
+            newPassword.length < 8 ||
+            Buffer.byteLength(newPassword, "utf8") > 72
+        ) {
+            return res.status(400).json({
+                message: "New password must be between 8 and 72 bytes long."
+            });
+        }
+
+        const tokenHash = crypto
+            .createHash("sha256")
+            .update(String(token || "").trim().toLowerCase())
+            .digest("hex");
+
+        await client.query("BEGIN");
+
+        const tokenResult = await client.query(
+            `
+                SELECT prt.reset_id, prt.user_id, prt.expires_at, prt.used_at, u.email
+                FROM password_reset_tokens prt
+                INNER JOIN users u ON u.user_id = prt.user_id
+                WHERE prt.token_hash = $1
+                FOR UPDATE OF prt
+            `,
+            [tokenHash]
+        );
+
+        const row = tokenResult.rows[0];
+        if (!row || row.used_at || new Date(row.expires_at) <= new Date()) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({
+                message: "Reset link is invalid or has expired. Please request a new one."
+            });
+        }
+
+        const newHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+
+        await client.query(
+            `UPDATE users SET password_hash = $1 WHERE user_id = $2`,
+            [newHash, row.user_id]
+        );
+
+        await client.query(
+            `UPDATE password_reset_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL`,
+            [row.user_id]
+        );
+
+        await client.query("COMMIT");
+
+        await revokeAllUserRefreshTokens(row.user_id);
+        await clearLoginFailures(row.email);
+        clearRefreshCookie(res);
+
+        await logAuditEvent({
+            actorUserId: row.user_id,
+            action: "auth.password_reset_completed",
+            resourceType: "user",
+            resourceId: row.user_id,
+            req
+        });
+
+        return res.status(200).json({
+            message: "Password reset successfully. Please sign in with your new password."
+        });
+    } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        console.error("Error in resetPassword:", error);
+        return res.status(500).json({
+            message: "Internal server error while resetting password."
+        });
+    } finally {
+        client.release();
     }
 }
 

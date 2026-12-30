@@ -1,0 +1,79 @@
+services:
+  postgres:
+    ports: !reset []
+    environment:
+      POSTGRES_DB: orqiva_db
+      POSTGRES_USER: orqiva_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+
+  redis:
+    ports: !reset []
+
+  api:
+    ports: !reset []
+    environment:
+      NODE_ENV: production
+      ALLOW_DEV_SECRETS: "false"
+      PORT: 5000
+      CLIENT_URL: https://orqiva.dev
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: orqiva_db
+      DB_USER: orqiva_user
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      DATABASE_URL: postgres://orqiva_user:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/orqiva_db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_EXPIRES_IN: 15m
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is required}
+      BULL_BOARD_USER: ${BULL_BOARD_USER:?BULL_BOARD_USER is required}
+      BULL_BOARD_PASS: ${BULL_BOARD_PASS:?BULL_BOARD_PASS is required}
+
+  worker:
+    environment:
+      NODE_ENV: production
+      ALLOW_DEV_SECRETS: "false"
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: orqiva_db
+      DB_USER: orqiva_user
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      DATABASE_URL: postgres://orqiva_user:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/orqiva_db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_URL: redis://redis:6379
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is required}
+
+  client:
+    ports: !reset []
+
+  prometheus:
+    ports: !reset []
+
+  grafana:
+    ports: !reset
+      - "127.0.0.1:3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?GRAFANA_PASSWORD is required}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+      - client
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

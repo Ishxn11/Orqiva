@@ -12,6 +12,7 @@ import {
     Trash2,
     X
 } from "lucide-react";
+import ConfirmModal from "../components/ConfirmModal";
 import PasswordInput from "../components/PasswordInput";
 import {
     createIntegration,
@@ -27,9 +28,40 @@ const PROVIDERS = [
     { id: "slack", label: "Slack Webhook", icon: MessageSquare, description: "Post alerts into Slack channels." },
     { id: "discord", label: "Discord Webhook", icon: MessageSquare, description: "Send notifications to Discord servers." },
     { id: "gemini", label: "Google Gemini AI", icon: Sparkles, description: "Run Gemini models inside AI Prompt workflow nodes." },
+    { id: "groq", label: "Groq AI", icon: Sparkles, description: "Ultra-fast inference with free-tier open models." },
+    { id: "openrouter", label: "OpenRouter", icon: Sparkles, description: "Unified gateway with free-tier and multi-lab models." },
     { id: "openai", label: "OpenAI", icon: Sparkles, description: "Run OpenAI GPT models inside AI Prompt workflow nodes." },
+    { id: "anthropic", label: "Anthropic Claude", icon: Sparkles, description: "Run Claude models inside AI Prompt workflow nodes." },
     { id: "custom_api", label: "Custom API Key", icon: KeyRound, description: "Store encrypted API keys for external services." }
 ];
+
+const AI_PROVIDER_CONFIG = {
+    gemini: {
+        defaultModel: "gemini-2.5-flash",
+        keyPlaceholder: "AIza...",
+        modelHint: "e.g. gemini-2.5-flash"
+    },
+    groq: {
+        defaultModel: "openai/gpt-oss-20b",
+        keyPlaceholder: "gsk_...",
+        modelHint: "e.g. openai/gpt-oss-20b, openai/gpt-oss-120b, or qwen/qwen3.8-27b"
+    },
+    openrouter: {
+        defaultModel: "openrouter/free",
+        keyPlaceholder: "sk-or-v1-...",
+        modelHint: "Use openrouter/free for automatic free models, or any OpenRouter model ID"
+    },
+    openai: {
+        defaultModel: "gpt-4o-mini",
+        keyPlaceholder: "sk-...",
+        modelHint: "e.g. gpt-4o-mini or gpt-4o"
+    },
+    anthropic: {
+        defaultModel: "claude-sonnet-5-6",
+        keyPlaceholder: "sk-ant-...",
+        modelHint: "e.g. claude-haiku-5-5, claude-sonnet-5-6, or claude-opus-5-6"
+    }
+};
 
 const INPUT_CLASS =
     "mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-950 placeholder-zinc-400 transition focus:border-zinc-900 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-50 dark:placeholder-zinc-500 dark:focus:border-zinc-500";
@@ -39,6 +71,10 @@ function getProviderMeta(providerId) {
         PROVIDERS.find((p) => p.id === providerId) ||
         PROVIDERS[PROVIDERS.length - 1]
     );
+}
+
+function isAiProvider(providerId) {
+    return Object.prototype.hasOwnProperty.call(AI_PROVIDER_CONFIG, providerId);
 }
 
 function IntegrationsPage() {
@@ -56,6 +92,9 @@ function IntegrationsPage() {
     const [submitting, setSubmitting] = useState(false);
     const [testingId, setTestingId] = useState(null);
     const [testFeedback, setTestFeedback] = useState({});
+
+    const [integrationToDelete, setIntegrationToDelete] = useState(null);
+    const [deleting, setDeleting] = useState(false);
 
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
@@ -126,10 +165,11 @@ function IntegrationsPage() {
             setCreds({ host: "", port: "587", user: "", pass: "", from: "" });
         } else if (nextProvider === "slack" || nextProvider === "discord") {
             setCreds({ channel_name: "", webhook_url: "" });
-        } else if (nextProvider === "gemini") {
-            setCreds({ default_model: "gemini-2.5-flash", api_key: "" });
-        } else if (nextProvider === "openai") {
-            setCreds({ default_model: "gpt-4o-mini", api_key: "" });
+        } else if (isAiProvider(nextProvider)) {
+            setCreds({
+                default_model: AI_PROVIDER_CONFIG[nextProvider].defaultModel,
+                api_key: ""
+            });
         } else {
             setCreds({ label: "", base_url: "", api_key: "" });
         }
@@ -189,21 +229,29 @@ function IntegrationsPage() {
         }
     }
 
-    async function handleDelete(item) {
-        if (!window.confirm(`Disconnect this ${getProviderMeta(item.provider).label} integration?`)) {
-            return;
-        }
+    function handleDelete(item) {
+        setIntegrationToDelete(item);
+    }
+
+    async function confirmDeleteIntegration() {
+        if (!integrationToDelete) return;
+        setDeleting(true);
         setError("");
         setSuccess("");
 
         try {
-            await deleteIntegration(item.integration_id);
+            await deleteIntegration(integrationToDelete.integration_id);
             setSuccess("Integration disconnected.");
+            setIntegrationToDelete(null);
             await loadIntegrations({ clearError: false });
         } catch (err) {
             setError(err.message);
+        } finally {
+            setDeleting(false);
         }
     }
+
+    const aiMeta = isAiProvider(provider) ? AI_PROVIDER_CONFIG[provider] : null;
 
     return (
         <div className="mx-auto max-w-6xl space-y-6">
@@ -224,7 +272,7 @@ function IntegrationsPage() {
                     <button
                         type="button"
                         onClick={openCreateModal}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                        className="orq-press inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
                     >
                         <Plus className="h-4 w-4" />
                         Connect Integration
@@ -272,7 +320,7 @@ function IntegrationsPage() {
                     {[1, 2, 3].map((item) => (
                         <div
                             key={item}
-                            className="h-48 animate-pulse rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900/60"
+                            className="orq-shimmer h-48 rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900/60"
                         />
                     ))}
                 </div>
@@ -283,7 +331,7 @@ function IntegrationsPage() {
                         No integrations connected
                     </h3>
                     <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
-                        Connect SMTP, Slack, Discord, Google Gemini, OpenAI, or custom API keys for your workspace.
+                        Connect SMTP, Slack, Discord, Gemini, Groq, OpenRouter, OpenAI, Claude, or custom API keys for your workspace.
                     </p>
                 </div>
             ) : (
@@ -297,7 +345,7 @@ function IntegrationsPage() {
                         return (
                             <article
                                 key={item.integration_id}
-                                className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700"
+                                className="orq-card-lift flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700"
                             >
                                 <div>
                                     <div className="flex items-start justify-between gap-3">
@@ -363,7 +411,7 @@ function IntegrationsPage() {
                                             type="button"
                                             disabled={testingId === item.integration_id}
                                             onClick={() => handleTest(item)}
-                                            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                            className="orq-press inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                                         >
                                             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                                             {testingId === item.integration_id ? "Testing..." : "Test"}
@@ -372,7 +420,7 @@ function IntegrationsPage() {
                                         <button
                                             type="button"
                                             onClick={() => openEditModal(item)}
-                                            className="cursor-pointer rounded-lg border border-zinc-300 bg-white p-1.5 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
+                                            className="orq-press cursor-pointer rounded-lg border border-zinc-300 bg-white p-1.5 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
                                             title="Edit credentials"
                                         >
                                             <Pencil className="h-3.5 w-3.5" />
@@ -381,7 +429,7 @@ function IntegrationsPage() {
                                         <button
                                             type="button"
                                             onClick={() => handleDelete(item)}
-                                            className="cursor-pointer rounded-lg border border-red-500/30 p-1.5 text-red-600 transition hover:bg-red-500/10 dark:text-red-400"
+                                            className="orq-press cursor-pointer rounded-lg border border-red-500/30 p-1.5 text-red-600 transition hover:bg-red-500/10 dark:text-red-400"
                                             title="Disconnect"
                                         >
                                             <Trash2 className="h-3.5 w-3.5" />
@@ -397,11 +445,11 @@ function IntegrationsPage() {
             {/* Connect / Edit Modal */}
             {modalOpen && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-[2px]"
+                    className="orq-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-[2px]"
                     onClick={() => setModalOpen(false)}
                 >
                     <div
-                        className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+                        className="orq-modal-in w-full max-w-md rounded-xl border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between">
@@ -539,7 +587,7 @@ function IntegrationsPage() {
                                 </>
                             )}
 
-                            {(provider === "gemini" || provider === "openai") && (
+                            {aiMeta && (
                                 <>
                                     <div>
                                         <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
@@ -551,13 +599,12 @@ function IntegrationsPage() {
                                             onChange={(e) =>
                                                 setCreds({ ...creds, default_model: e.target.value })
                                             }
-                                            placeholder={
-                                                provider === "gemini"
-                                                    ? "gemini-2.5-flash"
-                                                    : "gpt-4o-mini"
-                                            }
+                                            placeholder={aiMeta.defaultModel}
                                             className={INPUT_CLASS}
                                         />
+                                        <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                                            {aiMeta.modelHint}
+                                        </p>
                                     </div>
                                     <div>
                                         <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
@@ -570,9 +617,7 @@ function IntegrationsPage() {
                                                 onChange={(e) =>
                                                     setCreds({ ...creds, api_key: e.target.value })
                                                 }
-                                                placeholder={
-                                                    provider === "gemini" ? "AIza..." : "sk-..."
-                                                }
+                                                placeholder={aiMeta.keyPlaceholder}
                                             />
                                         </div>
                                     </div>
@@ -632,7 +677,7 @@ function IntegrationsPage() {
                                 <button
                                     type="submit"
                                     disabled={submitting}
-                                    className="cursor-pointer rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                                    className="orq-press cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
                                 >
                                     {submitting ? "Saving..." : "Save Integration"}
                                 </button>
@@ -641,6 +686,20 @@ function IntegrationsPage() {
                     </div>
                 </div>
             )}
+
+            <ConfirmModal
+                open={Boolean(integrationToDelete)}
+                title="Disconnect integration?"
+                message={
+                    integrationToDelete
+                        ? `Disconnect "${integrationToDelete.credentials?.label || getProviderMeta(integrationToDelete.provider).label}"? Workflows using this integration will fail until reconnected.`
+                        : ""
+                }
+                confirmLabel="Disconnect"
+                loading={deleting}
+                onCancel={() => setIntegrationToDelete(null)}
+                onConfirm={confirmDeleteIntegration}
+            />
         </div>
     );
 }

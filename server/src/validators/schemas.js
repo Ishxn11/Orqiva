@@ -62,6 +62,21 @@ export const deleteAccountSchema = z.object({
         .max(128)
 });
 
+export const forgotPasswordSchema = z.object({
+    email: emailField
+});
+
+export const resetPasswordSchema = z.object({
+    token: z
+        .string({ error: "Reset token is required." })
+        .trim()
+        .regex(/^[0-9a-f]{64}$/i, "Invalid or malformed reset token."),
+    newPassword: z
+        .string({ error: "New password is required." })
+        .min(8, "Password must be at least 8 characters.")
+        .max(128, "Password must be at most 128 characters.")
+});
+
 // --- Workspace Schemas ---
 export const workspaceIdParamSchema = z.object({
     workspaceId: bigIntId

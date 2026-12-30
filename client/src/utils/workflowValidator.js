@@ -1,7 +1,7 @@
 const VALID_HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const VALID_OPERATORS = ["equals", "not_equals", "greater_than", "less_than", "contains"];
 const VALID_DELAY_UNITS = ["seconds", "minutes", "hours"];
-const VALID_AI_PROVIDERS = ["gemini", "openai"];
+const VALID_AI_PROVIDERS = ["gemini", "openai", "groq", "openrouter", "anthropic"];
 const VALID_AI_FORMATS = ["text", "json"];
 
 export function validateSingleNode(nodeData) {
@@ -96,7 +96,7 @@ export function validateSingleNode(nodeData) {
         case "ai_prompt": {
             const provider = String(config.provider || "").toLowerCase();
             if (!VALID_AI_PROVIDERS.includes(provider)) {
-                errors.push("Select a valid AI provider (Gemini or OpenAI).");
+                errors.push("Select a valid AI provider (Gemini, OpenAI, Groq, OpenRouter, or Anthropic).");
             }
             if (typeof config.prompt !== "string" || !config.prompt.trim()) {
                 errors.push("Prompt cannot be empty.");

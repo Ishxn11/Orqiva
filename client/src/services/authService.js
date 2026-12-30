@@ -107,3 +107,31 @@ export async function getCurrentUser() {
         method: "GET"
     });
 }
+
+const RESET_API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:5000").replace(/\/+$/, "");
+
+export async function requestPasswordReset(email) {
+    const response = await fetch(`${RESET_API_URL}/api/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.message || "Unable to send reset link.");
+    }
+    return data;
+}
+
+export async function confirmPasswordReset({ token, newPassword }) {
+    const response = await fetch(`${RESET_API_URL}/api/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, newPassword })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.message || "Unable to reset password.");
+    }
+    return data;
+}

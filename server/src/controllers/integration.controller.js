@@ -9,12 +9,23 @@ import {
 import { testAiConnection } from "../engine/aiClient.js";
 import { logAuditEvent } from "../utils/auditLogger.js";
 
+const AI_PROVIDER_LABELS = {
+    gemini: "Gemini",
+    openai: "OpenAI",
+    groq: "Groq",
+    openrouter: "OpenRouter",
+    anthropic: "Anthropic Claude"
+};
+
 const SUPPORTED_PROVIDERS = [
     "smtp",
     "slack",
     "discord",
     "gemini",
     "openai",
+    "groq",
+    "openrouter",
+    "anthropic",
     "custom_api"
 ];
 
@@ -45,8 +56,11 @@ function validateProviderCredentials(provider, creds, isUpdate = false) {
 
         case "gemini":
         case "openai":
+        case "groq":
+        case "openrouter":
+        case "anthropic":
             if (!isUpdate && (!c.api_key || !String(c.api_key).trim())) {
-                return `${provider === "gemini" ? "Gemini" : "OpenAI"} API key is required.`;
+                return `${AI_PROVIDER_LABELS[provider]} API key is required.`;
             }
             return null;
 
@@ -356,14 +370,14 @@ export async function testIntegration(req, res) {
                 detail = ok
                     ? `${provider} webhook URL format verified.`
                     : "Webhook URL must use https://.";
-            } else if (provider === "gemini" || provider === "openai") {
+            } else if (Object.prototype.hasOwnProperty.call(AI_PROVIDER_LABELS, provider)) {
                 const testRes = await testAiConnection({
                     provider,
                     apiKey: creds.api_key,
                     model: creds.default_model
                 });
                 ok = Boolean(testRes.ok);
-                detail = `${provider === "gemini" ? "Gemini" : "OpenAI"} verified (${testRes.model}).`;
+                detail = `${AI_PROVIDER_LABELS[provider]} verified (${testRes.model}).`;
             } else if (provider === "custom_api") {
                 ok = Boolean(creds.api_key && creds.api_key.length >= 4);
                 detail = ok

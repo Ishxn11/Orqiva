@@ -9,6 +9,9 @@ const SECRET_FIELDS_BY_PROVIDER = {
     discord: ["webhook_url"],
     gemini: ["api_key"],
     openai: ["api_key"],
+    groq: ["api_key"],
+    openrouter: ["api_key"],
+    anthropic: ["api_key"],
     custom_api: ["api_key"]
 };
 

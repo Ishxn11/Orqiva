@@ -1,3 +1,4 @@
+import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordResetPages";
 import AnimatedNumber from "./components/AnimatedNumber";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -487,6 +488,9 @@ function App() {
         return (
             <Routes>
                 <Route path="/" element={<LandingPage user={null} />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+
                 <Route
                     path="/login"
                     element={

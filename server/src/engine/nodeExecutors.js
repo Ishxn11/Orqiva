@@ -8,6 +8,14 @@ import { safeFetch } from "../utils/ssrfGuard.js";
 const MAX_SYNC_DELAY_MS = 15000;
 const HTTP_TIMEOUT_MS = 10000;
 
+const AI_PROVIDER_ENV_KEYS = {
+    gemini: "GEMINI_API_KEY",
+    openai: "OPENAI_API_KEY",
+    groq: "GROQ_API_KEY",
+    openrouter: "OPENROUTER_API_KEY",
+    anthropic: "ANTHROPIC_API_KEY"
+};
+
 function evaluateCondition(field, operator, expectedRaw, context) {
     let actual = getValueByPath(context, field);
     if (actual === undefined && !field.startsWith("payload.")) {
@@ -187,15 +195,16 @@ async function sendIntegrationWebhook(provider, payload, context) {
 }
 
 async function aiPromptAction(config, context) {
-    const provider = String(config.provider || "gemini").toLowerCase();
-    if (!["gemini", "openai"].includes(provider)) {
-        throw new Error(`Unsupported AI provider "${provider}". Use "gemini" or "openai".`);
+    const rawProvider = String(config.provider || "gemini").toLowerCase();
+    const provider = rawProvider === "claude" ? "anthropic" : rawProvider;
+
+    if (!Object.prototype.hasOwnProperty.call(AI_PROVIDER_ENV_KEYS, provider)) {
+        throw new Error(
+            `Unsupported AI provider "${provider}". Use "gemini", "openai", "groq", "openrouter", or "anthropic".`
+        );
     }
 
-    let apiKey =
-        provider === "gemini"
-            ? process.env.GEMINI_API_KEY
-            : process.env.OPENAI_API_KEY;
+    let apiKey = process.env[AI_PROVIDER_ENV_KEYS[provider]];
     let defaultModel = "";
     let source = "env";
 

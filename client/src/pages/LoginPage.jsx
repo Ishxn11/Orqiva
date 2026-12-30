@@ -27,7 +27,6 @@ function LoginPage({ onAuthSuccess, onSwitchToRegister }) {
             const data = await loginUser({ email, password });
             saveToken(data.token);
             onAuthSuccess(data.user, { isNewUser: false });
-
         } catch (err) {
             setError(err.message);
             setShaking(true);
@@ -40,8 +39,8 @@ function LoginPage({ onAuthSuccess, onSwitchToRegister }) {
         <AuthShell>
             <div>
                 <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">
-    Sign in to Orq<span className="text-blue-600 dark:text-blue-400">iva</span>
-</h1>
+                    Sign in to Orq<span className="text-blue-600 dark:text-blue-400">iva</span>
+                </h1>
 
                 <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
                     Enter your credentials to access your workspace.
@@ -75,9 +74,17 @@ function LoginPage({ onAuthSuccess, onSwitchToRegister }) {
                 </div>
 
                 <div>
-                    <label htmlFor="login-password" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                        Password
-                    </label>
+                    <div className="flex items-center justify-between">
+                        <label htmlFor="login-password" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                            Password
+                        </label>
+                        <Link
+                            to="/forgot-password"
+                            className="text-xs font-medium text-blue-600 transition hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+                        >
+                            Forgot password?
+                        </Link>
+                    </div>
                     <div className="mt-1.5">
                         <PasswordInput
                             id="login-password"

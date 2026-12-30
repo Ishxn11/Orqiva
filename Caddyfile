@@ -1,0 +1,24 @@
+www.orqiva.dev {
+    redir https://orqiva.dev{uri} permanent
+}
+
+orqiva.dev {
+    encode zstd gzip
+
+    # Keep Prometheus metrics internal-only (Prometheus scrapes api:5000 directly)
+    handle /metrics {
+        respond 404
+    }
+
+    # Proxy API + unbuffered SSE live logs
+    handle /api/* {
+        reverse_proxy api:5000 {
+            flush_interval -1
+        }
+    }
+
+    # Proxy React SPA (client nginx-unprivileged runs on 8080)
+    handle {
+        reverse_proxy client:8080
+    }
+}
